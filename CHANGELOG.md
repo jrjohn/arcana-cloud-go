@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.2](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.1...v1.2.2) (2026-12-01)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/golang-jwt/jwt/v5 to v5.4.0 ([#133](https://github.com/jrjohn/arcana-cloud-go/issues/133)) ([a20228c](https://github.com/jrjohn/arcana-cloud-go/commit/a20228c429409b1b6a8f3a2ff18753fb27769ab2))
+
 ## [1.2.1](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.0...v1.2.1) (2026-11-28)
 
 
