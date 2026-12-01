@@ -117,6 +117,15 @@ kubectl cluster-info >/dev/null 2>&1 || { echo "[kind] API server unreachable af
 
 # ── 3. Apply manifest ───────────────────────────────────────
 echo "[k8s] Applying manifest ${MANIFEST} ..."
+# CI credentials are generated per run (never committed to the manifest)
+kubectl create namespace "${NS}" --dry-run=client -o yaml | kubectl apply -f -
+CI_DB_PW="$(openssl rand -hex 16)"
+kubectl create secret generic ci-credentials -n "${NS}" \
+    --from-literal=mysql-root-password="$(openssl rand -hex 16)" \
+    --from-literal=mysql-password="${CI_DB_PW}" \
+    --from-literal=database-password="${CI_DB_PW}" \
+    --from-literal=jwt-secret="$(openssl rand -hex 32)" \
+    --dry-run=client -o yaml | kubectl apply -f -
 for attempt in $(seq 1 3); do
     if kubectl apply -f "${MANIFEST}" 2>&1; then
         break

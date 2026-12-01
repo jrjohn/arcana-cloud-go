@@ -15,17 +15,8 @@ metadata:
 
 ---
 # ── CI Credentials Secret ────────────────────────────────────
-apiVersion: v1
-kind: Secret
-metadata:
-  name: ci-credentials
-  namespace: arcana-ci-kind-go
-type: Opaque
-data:
-  mysql-root-password: Y2lfcm9vdA==
-  mysql-password: Y2lfYXJjYW5h
-  database-password: Y2lfYXJjYW5h
-  jwt-secret: Y2ktc2VjcmV0LWtleS1taW4tMzItY2hhcmFjdGVycy1mb3ItdGVzdGluZyE=
+# Secret "ci-credentials" is NOT committed: scripts/kind-smoke-test.sh creates it
+# with random per-run values before applying this manifest.
 
 ---
 # ── MySQL ────────────────────────────────────────────────────
