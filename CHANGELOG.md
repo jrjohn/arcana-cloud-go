@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.3](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.2...v1.2.3) (2026-12-03)
+
+
+### Bug Fixes
+
+* **security:** safe-qube 71.1 → 95.8 ([#137](https://github.com/jrjohn/arcana-cloud-go/issues/137)) ([b826ce0](https://github.com/jrjohn/arcana-cloud-go/commit/b826ce017a16d2533951115647ab28a23bba2d15))
+
 ## [1.2.2](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.1...v1.2.2) (2026-12-01)
 
 
