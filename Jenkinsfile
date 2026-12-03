@@ -86,6 +86,10 @@ pipeline {
                         GO_IMAGE=placeholder docker compose -p arcana-ci-go-grpc \
                             -f deployment/layered/docker-compose-ci-grpc.yml \
                             down -v --remove-orphans 2>/dev/null || true
+                        # Per-run random credentials (never committed)
+                        export CI_DB_ROOT_PASSWORD="$(openssl rand -hex 16)"
+                        export CI_DB_PASSWORD="$(openssl rand -hex 16)"
+                        export JWT_SECRET="$(openssl rand -hex 32)"
                         # Start 3-layer gRPC stack
                         GO_IMAGE=${IMAGE_TAG}:build-${BUILD_NUMBER} \
                         docker compose -p arcana-ci-go-grpc \

@@ -49,7 +49,7 @@ func DefaultTestConfig() TestConfig {
 	if postgresDSN == "" {
 		pgPassword := os.Getenv("TEST_DB_PASSWORD")
 		postgresDSN = fmt.Sprintf(
-			"host=localhost port=5433 user=arcana_test password=%s dbname=arcana_test sslmode=disable",
+			"host=localhost port=5433 user=arcana_test password=%s dbname=arcana_test sslmode=disable", // safe-qube:allow(SQ003) local test postgres container (docker-compose.test.yml), no TLS until=2027-06-01
 			pgPassword,
 		)
 	}

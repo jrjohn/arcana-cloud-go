@@ -3,9 +3,16 @@ kind: Kustomization
 
 namespace: arcana-cloud-layered
 
+# Secret "arcana-cloud-secrets" is NOT committed. Create it before applying:
+#   kubectl create namespace arcana-cloud-layered
+#   kubectl -n arcana-cloud-layered create secret generic arcana-cloud-secrets \
+#     --from-literal=ARCANA_DATABASE_USER=arcana_cloud \
+#     --from-literal=ARCANA_DATABASE_PASSWORD="$(openssl rand -hex 16)" \
+#     --from-literal=MYSQL_ROOT_PASSWORD="$(openssl rand -hex 16)" \
+#     --from-literal=ARCANA_REDIS_PASSWORD= \
+#     --from-literal=JWT_SECRET="$(openssl rand -hex 32)"
 resources:
   - namespace.yaml
-  - secrets.yaml
   - mysql.yaml
   - redis.yaml
   - repository-layer.yaml

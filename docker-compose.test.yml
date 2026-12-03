@@ -170,7 +170,7 @@ services:
       ARCANA_SSR_ENABLED: "false"
       # Test environment variables for integration tests
       TEST_REDIS_ADDR: redis-test:6379
-      TEST_POSTGRES_DSN: host=postgres-test port=5432 user=arcana_test password=arcana_test dbname=arcana_test sslmode=disable
+      TEST_POSTGRES_DSN: host=postgres-test port=5432 user=arcana_test password=arcana_test dbname=arcana_test sslmode=disable  # safe-qube:allow(SQ003) ephemeral test postgres container on the compose network, no TLS configured until=2027-06-01
     volumes:
       - ./coverage:/app/coverage
       - ./test-reports:/app/test-reports
@@ -281,7 +281,7 @@ services:
       # Test environment variables for ALL integration tests
       TEST_REDIS_ADDR: redis-test:6379
       TEST_MYSQL_DSN: arcana_test:arcana_test@tcp(mysql-test:3306)/arcana_test?charset=utf8mb4&parseTime=True&loc=Local
-      TEST_POSTGRES_DSN: host=postgres-test port=5432 user=arcana_test password=arcana_test dbname=arcana_test sslmode=disable
+      TEST_POSTGRES_DSN: host=postgres-test port=5432 user=arcana_test password=arcana_test dbname=arcana_test sslmode=disable  # safe-qube:allow(SQ003) ephemeral test postgres container on the compose network, no TLS configured until=2027-06-01
       TEST_MONGO_URI: mongodb://arcana_test:arcana_test@mongo-test:27017/?authSource=admin
       TEST_MONGO_DB: arcana_test
     volumes:

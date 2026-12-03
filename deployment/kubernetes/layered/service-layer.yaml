@@ -16,12 +16,8 @@ data:
   ARCANA_DATABASE_HOST: "mysql"
   ARCANA_DATABASE_PORT: "3306"
   ARCANA_DATABASE_NAME: "arcana_cloud"
-  ARCANA_DATABASE_USER: "arcana_cloud"
-  ARCANA_DATABASE_PASSWORD: "arcana_cloud"
   ARCANA_REDIS_HOST: "redis"
   ARCANA_REDIS_PORT: "6379"
-  ARCANA_REDIS_PASSWORD: ""
-  JWT_SECRET: "test-secret-key-for-testing-purposes-only-32chars"
   ARCANA_DEPLOYMENT_MODE: "layered"
   ARCANA_DEPLOYMENT_LAYER: "service"
   ARCANA_DEPLOYMENT_PROTOCOL: "grpc"
@@ -51,9 +47,31 @@ spec:
         app.kubernetes.io/component: service-layer
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: plugins
+          emptyDir: {}
       containers:
         - name: service-layer
           image: arcana-cloud-go:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: plugins
+              mountPath: /app/plugins
           imagePullPolicy: Never
           ports:
             - name: http
@@ -63,6 +81,8 @@ spec:
           envFrom:
             - configMapRef:
                 name: service-layer-config
+            - secretRef:
+                name: arcana-cloud-secrets
           readinessProbe:
             httpGet:
               path: /health
