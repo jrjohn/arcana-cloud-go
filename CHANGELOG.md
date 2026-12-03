@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.4](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.3...v1.2.4) (2026-12-03)
+
+
+### Bug Fixes
+
+* **deps:** update github.com/gorilla/websocket digest to e064f32 ([#139](https://github.com/jrjohn/arcana-cloud-go/issues/139)) ([5413d67](https://github.com/jrjohn/arcana-cloud-go/commit/5413d671d2c525317faa2e8a0b56ae0130d1e868))
+
 ## [1.2.3](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.2...v1.2.3) (2026-12-03)
 
 
