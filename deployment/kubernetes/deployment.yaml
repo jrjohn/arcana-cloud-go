@@ -19,9 +19,21 @@ spec:
         app.kubernetes.io/component: api
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
       containers:
         - name: arcana-cloud
           image: arcana-cloud-go:1.0.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
@@ -63,8 +75,12 @@ spec:
           volumeMounts:
             - name: plugins
               mountPath: /app/plugins
+            - name: tmp
+              mountPath: /tmp
       volumes:
         - name: plugins
+          emptyDir: {}
+        - name: tmp
           emptyDir: {}
 ---
 apiVersion: v1

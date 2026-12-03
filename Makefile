@@ -224,7 +224,13 @@ k8s-deploy:
 	@echo "Deploying to Kubernetes..."
 	kubectl apply -f deployment/kubernetes/namespace.yaml
 	kubectl apply -f deployment/kubernetes/configmap.yaml
-	kubectl apply -f deployment/kubernetes/secret.yaml
+	@# Secret is not committed: create it once with random values (kept on later deploys)
+	kubectl -n arcana-cloud get secret arcana-cloud-secrets >/dev/null 2>&1 || \
+		kubectl -n arcana-cloud create secret generic arcana-cloud-secrets \
+			--from-literal=JWT_SECRET="$$(openssl rand -hex 32)" \
+			--from-literal=ARCANA_DATABASE_USER=arcana \
+			--from-literal=ARCANA_DATABASE_PASSWORD="$$(openssl rand -hex 16)" \
+			--from-literal=ARCANA_REDIS_PASSWORD=
 	kubectl apply -f deployment/kubernetes/deployment.yaml
 	kubectl apply -f deployment/kubernetes/hpa.yaml
 	kubectl apply -f deployment/kubernetes/ingress.yaml

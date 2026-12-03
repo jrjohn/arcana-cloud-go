@@ -27,8 +27,8 @@ FROM alpine:3.24
 
 # Install runtime dependencies and create non-root user
 RUN apk add --no-cache ca-certificates tzdata \
-    && addgroup -g 1000 arcana \
-    && adduser -u 1000 -G arcana -s /bin/sh -D arcana
+    && addgroup -g 10001 arcana \
+    && adduser -u 10001 -G arcana -s /bin/sh -D arcana
 
 # Set working directory
 WORKDIR /app
@@ -43,7 +43,7 @@ COPY --from=builder /app/config ./config
 RUN mkdir -p /app/plugins && chown -R arcana:arcana /app
 
 # Switch to non-root user
-USER arcana
+USER 10001:10001
 
 # Expose ports
 EXPOSE 8080 9090

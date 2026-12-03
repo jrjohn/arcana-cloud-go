@@ -25,27 +25,62 @@ spec:
         app.kubernetes.io/name: mysql
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 999
+        runAsGroup: 999
+        fsGroup: 999
+        seccompProfile:
+          type: RuntimeDefault
+      volumes:
+        - name: var-lib-mysql
+          emptyDir: {}
+        - name: var-run-mysqld
+          emptyDir: {}
+        - name: tmp
+          emptyDir: {}
       containers:
         - name: mysql
           image: mysql:8.0
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          volumeMounts:
+            - name: var-lib-mysql
+              mountPath: /var/lib/mysql
+            - name: var-run-mysqld
+              mountPath: /var/run/mysqld
+            - name: tmp
+              mountPath: /tmp
           ports:
             - containerPort: 3306
           env:
             - name: MYSQL_ROOT_PASSWORD
-              value: "rootpassword"
+              valueFrom:
+                secretKeyRef:
+                  name: arcana-cloud-secrets
+                  key: MYSQL_ROOT_PASSWORD
             - name: MYSQL_DATABASE
               value: "arcana_cloud"
             - name: MYSQL_USER
-              value: "arcana_cloud"
+              valueFrom:
+                secretKeyRef:
+                  name: arcana-cloud-secrets
+                  key: ARCANA_DATABASE_USER
             - name: MYSQL_PASSWORD
-              value: "arcana_cloud"
+              valueFrom:
+                secretKeyRef:
+                  name: arcana-cloud-secrets
+                  key: ARCANA_DATABASE_PASSWORD
           args:
             - --default-authentication-plugin=mysql_native_password
             - --character-set-server=utf8mb4
             - --collation-server=utf8mb4_unicode_ci
           readinessProbe:
             exec:
-              command: ["mysqladmin", "ping", "-h", "localhost", "-u", "root", "-prootpassword"]
+              command: ["sh", "-c", "mysqladmin ping -h localhost -u root -p\"$MYSQL_ROOT_PASSWORD\""]
             initialDelaySeconds: 10
             periodSeconds: 5
           resources:

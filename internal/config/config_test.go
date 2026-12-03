@@ -143,7 +143,7 @@ func TestDatabaseConfig_DSN(t *testing.T) {
 				Password: "password",
 				SSLMode:  "disable",
 			},
-			expected: "host=localhost port=5432 user=postgres password=password dbname=testdb sslmode=disable",
+			expected: "host=localhost port=5432 user=postgres password=password dbname=testdb sslmode=disable", // safe-qube:allow(SQ003) unit-test expected DSN string, no connection is made until=2027-06-01
 		},
 		{
 			name: "unknown driver returns empty",

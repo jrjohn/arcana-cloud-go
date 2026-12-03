@@ -1,4 +1,5 @@
 # arcana-cloud-go — 3-layer gRPC CI compose
+# Secrets come from env (Jenkinsfile generates random CI_DB_ROOT_PASSWORD / CI_DB_PASSWORD / JWT_SECRET per run).
 # Usage: GO_IMAGE=localhost:5000/arcana/go-app:build-N docker compose -p arcana-ci-go-grpc -f docker-compose-ci-grpc.yml up -d
 version: '3.8'
 
@@ -8,10 +9,10 @@ services:
     image: mysql:26.10
     container_name: arcana-ci-go-mysql
     environment:
-      MYSQL_ROOT_PASSWORD: ci_root
+      MYSQL_ROOT_PASSWORD: ${CI_DB_ROOT_PASSWORD:-}
       MYSQL_DATABASE: arcana_cloud
       MYSQL_USER: arcana
-      MYSQL_PASSWORD: ci_arcana
+      MYSQL_PASSWORD: ${CI_DB_PASSWORD:-}
     healthcheck:
       test: ["CMD", "mysqladmin", "ping", "-h", "localhost"]
       interval: 10s
@@ -63,10 +64,10 @@ services:
       ARCANA_GRPC_PORT: "9090"
       ARCANA_DATABASE_HOST: mysql
       ARCANA_DATABASE_USER: arcana
-      ARCANA_DATABASE_PASSWORD: ci_arcana
+      ARCANA_DATABASE_PASSWORD: ${CI_DB_PASSWORD:-}
       ARCANA_DATABASE_NAME: arcana_cloud
       ARCANA_REDIS_HOST: redis
-      JWT_SECRET: "ci-secret-key-min-32-characters-for-testing!"
+      JWT_SECRET: ${JWT_SECRET:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8082/health"]
       interval: 10s
@@ -103,10 +104,10 @@ services:
       REPOSITORY_GRPC_PORT: "9090"
       ARCANA_DATABASE_HOST: mysql
       ARCANA_DATABASE_USER: arcana
-      ARCANA_DATABASE_PASSWORD: ci_arcana
+      ARCANA_DATABASE_PASSWORD: ${CI_DB_PASSWORD:-}
       ARCANA_DATABASE_NAME: arcana_cloud
       ARCANA_REDIS_HOST: redis
-      JWT_SECRET: "ci-secret-key-min-32-characters-for-testing!"
+      JWT_SECRET: ${JWT_SECRET:-}
     healthcheck:
       test: ["CMD", "wget", "-qO-", "http://localhost:8083/health"]
       interval: 10s
@@ -142,10 +143,10 @@ services:
       SERVICE_GRPC_PORT: "9091"
       ARCANA_DATABASE_HOST: mysql
       ARCANA_DATABASE_USER: arcana
-      ARCANA_DATABASE_PASSWORD: ci_arcana
+      ARCANA_DATABASE_PASSWORD: ${CI_DB_PASSWORD:-}
       ARCANA_DATABASE_NAME: arcana_cloud
       ARCANA_REDIS_HOST: redis
-      JWT_SECRET: "ci-secret-key-min-32-characters-for-testing!"
+      JWT_SECRET: ${JWT_SECRET:-}
     ports:
       - "18092:8090"
     healthcheck:
