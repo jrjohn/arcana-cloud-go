@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.5](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.4...v1.2.5) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** update opentelemetry-go monorepo ([#141](https://github.com/jrjohn/arcana-cloud-go/issues/141)) ([7831786](https://github.com/jrjohn/arcana-cloud-go/commit/7831786213643e4b75407631f4632a71d9aca837))
+
 ## [1.2.4](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.3...v1.2.4) (2026-12-03)
 
 
