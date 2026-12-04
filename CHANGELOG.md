@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.6](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.5...v1.2.6) (2026-12-04)
+
+
+### Bug Fixes
+
+* **deps:** update alpine docker tag to v3.25 ([#143](https://github.com/jrjohn/arcana-cloud-go/issues/143)) ([d54cf45](https://github.com/jrjohn/arcana-cloud-go/commit/d54cf45c1659fad45196a4824106434e055ab080))
+
 ## [1.2.5](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.4...v1.2.5) (2026-12-04)
 
 
