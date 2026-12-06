@@ -68,6 +68,7 @@ type Controllers struct {
 	Plugin *httpctrl.PluginController
 	SSR    *httpctrl.SSRController
 	Job    *httpctrl.JobController
+	APIDoc *httpctrl.OpenAPIController
 }
 
 func registerHTTPRoutes(router *gin.Engine, controllers Controllers) {
@@ -78,6 +79,9 @@ func registerHTTPRoutes(router *gin.Engine, controllers Controllers) {
 	router.GET("/ready", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{"status": "ready"})
 	})
+
+	// Generated OpenAPI document (unauthenticated, JSON only)
+	controllers.APIDoc.RegisterRoutes(router)
 
 	// API routes
 	api := router.Group("/api/v1")

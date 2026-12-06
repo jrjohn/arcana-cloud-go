@@ -1,3 +1,16 @@
+// Package main is the arcana-cloud-go server entry point.
+//
+// The annotations below are the general API info for the generated OpenAPI
+// document (api/openapi/openapi.json, served at /api-docs/openapi.json).
+// Regenerate with `make openapi` after changing any @Router annotation.
+//
+//	@title						Arcana Cloud Go API
+//	@version					1.0
+//	@description				REST API of arcana-cloud-go (controller layer).
+//	@securityDefinitions.apikey	BearerAuth
+//	@in							header
+//	@name						Authorization
+//	@description				"Bearer <access_token>"
 package main
 
 import (

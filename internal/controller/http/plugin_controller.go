@@ -113,7 +113,7 @@ func (c *PluginController) GetByKey(ctx *gin.Context) {
 // @Accept multipart/form-data
 // @Produce json
 // @Security BearerAuth
-// @Param file formance file true "Plugin file"
+// @Param file formData file true "Plugin file"
 // @Param name formData string true "Plugin name"
 // @Param version formData string true "Plugin version"
 // @Param type formData string true "Plugin type"

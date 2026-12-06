@@ -1,0 +1,2385 @@
+{
+    "components": {
+        "schemas": {
+            "request.ChangePasswordRequest": {
+                "properties": {
+                    "new_password": {
+                        "maxLength": 72,
+                        "minLength": 8,
+                        "type": "string"
+                    },
+                    "old_password": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "new_password",
+                    "old_password"
+                ],
+                "type": "object"
+            },
+            "request.EnqueueJobRequest": {
+                "type": "object"
+            },
+            "request.LoginRequest": {
+                "properties": {
+                    "password": {
+                        "type": "string"
+                    },
+                    "username_or_email": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "password",
+                    "username_or_email"
+                ],
+                "type": "object"
+            },
+            "request.RefreshTokenRequest": {
+                "properties": {
+                    "refresh_token": {
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "refresh_token"
+                ],
+                "type": "object"
+            },
+            "request.RegisterRequest": {
+                "properties": {
+                    "email": {
+                        "maxLength": 100,
+                        "type": "string"
+                    },
+                    "first_name": {
+                        "maxLength": 50,
+                        "type": "string"
+                    },
+                    "last_name": {
+                        "maxLength": 50,
+                        "type": "string"
+                    },
+                    "password": {
+                        "maxLength": 72,
+                        "minLength": 8,
+                        "type": "string"
+                    },
+                    "username": {
+                        "maxLength": 50,
+                        "minLength": 3,
+                        "type": "string"
+                    }
+                },
+                "required": [
+                    "email",
+                    "password",
+                    "username"
+                ],
+                "type": "object"
+            },
+            "request.RenderContext": {
+                "properties": {
+                    "cookies": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "type": "object"
+                    },
+                    "headers": {
+                        "additionalProperties": {
+                            "type": "string"
+                        },
+                        "type": "object"
+                    },
+                    "url": {
+                        "type": "string"
+                    },
+                    "user_agent": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "request.RenderRequest": {
+                "properties": {
+                    "component": {
+                        "type": "string"
+                    },
+                    "context": {
+                        "$ref": "#/components/schemas/request.RenderContext"
+                    },
+                    "props": {
+                        "additionalProperties": {},
+                        "type": "object"
+                    }
+                },
+                "required": [
+                    "component"
+                ],
+                "type": "object"
+            },
+            "request.UpdateProfileRequest": {
+                "properties": {
+                    "email": {
+                        "maxLength": 100,
+                        "type": "string"
+                    },
+                    "first_name": {
+                        "maxLength": 50,
+                        "type": "string"
+                    },
+                    "last_name": {
+                        "maxLength": 50,
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-any": {
+                "properties": {
+                    "data": {},
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-array_response_JobResponse": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/response.JobResponse"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-array_response_ScheduledJobResponse": {
+                "properties": {
+                    "data": {
+                        "items": {
+                            "$ref": "#/components/schemas/response.ScheduledJobResponse"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_AuthResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.AuthResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_JobEnqueueResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.JobEnqueueResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_JobResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.JobResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_PagedResponse-response_PluginResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.PagedResponse-response_PluginResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_PagedResponse-response_UserResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.PagedResponse-response_UserResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_PluginDetailResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.PluginDetailResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_PluginHealthResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.PluginHealthResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_PluginResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.PluginResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_QueueStatsResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.QueueStatsResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_RenderResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.RenderResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_SSRStatusResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.SSRStatusResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ApiResponse-response_UserResponse": {
+                "properties": {
+                    "data": {
+                        "$ref": "#/components/schemas/response.UserResponse"
+                    },
+                    "errors": {},
+                    "message": {
+                        "type": "string"
+                    },
+                    "success": {
+                        "type": "boolean"
+                    },
+                    "timestamp": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.AuthResponse": {
+                "properties": {
+                    "access_token": {
+                        "type": "string"
+                    },
+                    "expires_in": {
+                        "type": "integer"
+                    },
+                    "refresh_token": {
+                        "type": "string"
+                    },
+                    "token_type": {
+                        "type": "string"
+                    },
+                    "user": {
+                        "$ref": "#/components/schemas/response.UserResponse"
+                    }
+                },
+                "type": "object"
+            },
+            "response.JobEnqueueResponse": {
+                "properties": {
+                    "job_id": {
+                        "type": "string"
+                    },
+                    "message": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.JobResponse": {
+                "properties": {
+                    "attempts": {
+                        "type": "integer"
+                    },
+                    "completed_at": {
+                        "type": "string"
+                    },
+                    "correlation_id": {
+                        "type": "string"
+                    },
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "string"
+                    },
+                    "last_error": {
+                        "type": "string"
+                    },
+                    "max_retries": {
+                        "type": "integer"
+                    },
+                    "priority": {
+                        "type": "string"
+                    },
+                    "scheduled_at": {
+                        "type": "string"
+                    },
+                    "started_at": {
+                        "type": "string"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "tags": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "type": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.PageInfo": {
+                "properties": {
+                    "has_next": {
+                        "type": "boolean"
+                    },
+                    "has_prev": {
+                        "type": "boolean"
+                    },
+                    "page": {
+                        "type": "integer"
+                    },
+                    "size": {
+                        "type": "integer"
+                    },
+                    "total_items": {
+                        "type": "integer"
+                    },
+                    "total_pages": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "response.PagedResponse-response_PluginResponse": {
+                "properties": {
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/response.PluginResponse"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page_info": {
+                        "$ref": "#/components/schemas/response.PageInfo"
+                    }
+                },
+                "type": "object"
+            },
+            "response.PagedResponse-response_UserResponse": {
+                "properties": {
+                    "items": {
+                        "items": {
+                            "$ref": "#/components/schemas/response.UserResponse"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "page_info": {
+                        "$ref": "#/components/schemas/response.PageInfo"
+                    }
+                },
+                "type": "object"
+            },
+            "response.PluginDetailResponse": {
+                "properties": {
+                    "author": {
+                        "type": "string"
+                    },
+                    "config": {
+                        "additionalProperties": {},
+                        "type": "object"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "enabled_at": {
+                        "type": "string"
+                    },
+                    "extensions": {
+                        "items": {
+                            "$ref": "#/components/schemas/response.PluginExtensionResponse"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "installed_at": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "state": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.PluginExtensionResponse": {
+                "properties": {
+                    "handler": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "path": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.PluginHealthResponse": {
+                "properties": {
+                    "disabled_plugins": {
+                        "type": "integer"
+                    },
+                    "enabled_plugins": {
+                        "type": "integer"
+                    },
+                    "error_plugins": {
+                        "type": "integer"
+                    },
+                    "status": {
+                        "type": "string"
+                    },
+                    "total_plugins": {
+                        "type": "integer"
+                    }
+                },
+                "type": "object"
+            },
+            "response.PluginResponse": {
+                "properties": {
+                    "author": {
+                        "type": "string"
+                    },
+                    "description": {
+                        "type": "string"
+                    },
+                    "enabled_at": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "installed_at": {
+                        "type": "string"
+                    },
+                    "key": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "state": {
+                        "type": "string"
+                    },
+                    "type": {
+                        "type": "string"
+                    },
+                    "version": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.QueueStatsResponse": {
+                "properties": {
+                    "completed": {
+                        "type": "integer"
+                    },
+                    "dead": {
+                        "type": "integer"
+                    },
+                    "failed": {
+                        "type": "integer"
+                    },
+                    "pending": {
+                        "type": "integer"
+                    },
+                    "queue_sizes": {
+                        "additionalProperties": {
+                            "type": "integer"
+                        },
+                        "type": "object"
+                    },
+                    "running": {
+                        "type": "integer"
+                    },
+                    "scheduled": {
+                        "type": "integer"
+                    },
+                    "scheduler_stats": {
+                        "$ref": "#/components/schemas/response.SchedulerStatsResponse"
+                    },
+                    "worker_stats": {
+                        "$ref": "#/components/schemas/response.WorkerStatsResponse"
+                    }
+                },
+                "type": "object"
+            },
+            "response.RenderResponse": {
+                "properties": {
+                    "cached": {
+                        "type": "boolean"
+                    },
+                    "css": {
+                        "type": "string"
+                    },
+                    "html": {
+                        "type": "string"
+                    },
+                    "render_time_ms": {
+                        "type": "integer"
+                    },
+                    "scripts": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    },
+                    "state": {
+                        "additionalProperties": {},
+                        "type": "object"
+                    }
+                },
+                "type": "object"
+            },
+            "response.SSRStatusResponse": {
+                "properties": {
+                    "angular_ready": {
+                        "type": "boolean"
+                    },
+                    "cache_enabled": {
+                        "type": "boolean"
+                    },
+                    "cache_size": {
+                        "type": "integer"
+                    },
+                    "react_ready": {
+                        "type": "boolean"
+                    },
+                    "stats": {
+                        "additionalProperties": {
+                            "type": "integer"
+                        },
+                        "type": "object"
+                    },
+                    "status": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.ScheduledJobResponse": {
+                "properties": {
+                    "job_type": {
+                        "type": "string"
+                    },
+                    "name": {
+                        "type": "string"
+                    },
+                    "next_run": {
+                        "type": "string"
+                    },
+                    "priority": {
+                        "type": "string"
+                    },
+                    "schedule": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.SchedulerStatsResponse": {
+                "properties": {
+                    "is_leader": {
+                        "type": "boolean"
+                    },
+                    "registered_jobs": {
+                        "type": "integer"
+                    },
+                    "scheduled_job_names": {
+                        "items": {
+                            "type": "string"
+                        },
+                        "type": "array",
+                        "uniqueItems": false
+                    }
+                },
+                "type": "object"
+            },
+            "response.UserResponse": {
+                "properties": {
+                    "created_at": {
+                        "type": "string"
+                    },
+                    "email": {
+                        "type": "string"
+                    },
+                    "first_name": {
+                        "type": "string"
+                    },
+                    "id": {
+                        "type": "integer"
+                    },
+                    "is_active": {
+                        "type": "boolean"
+                    },
+                    "is_verified": {
+                        "type": "boolean"
+                    },
+                    "last_name": {
+                        "type": "string"
+                    },
+                    "role": {
+                        "type": "string"
+                    },
+                    "updated_at": {
+                        "type": "string"
+                    },
+                    "username": {
+                        "type": "string"
+                    }
+                },
+                "type": "object"
+            },
+            "response.WorkerStatsResponse": {
+                "properties": {
+                    "active_workers": {
+                        "type": "integer"
+                    },
+                    "concurrency": {
+                        "type": "integer"
+                    },
+                    "failed_jobs": {
+                        "type": "integer"
+                    },
+                    "processed_jobs": {
+                        "type": "integer"
+                    },
+                    "running": {
+                        "type": "boolean"
+                    }
+                },
+                "type": "object"
+            }
+        },
+        "securitySchemes": {
+            "BearerAuth": {
+                "description": "\"Bearer \u003caccess_token\u003e\"",
+                "in": "header",
+                "name": "Authorization",
+                "type": "apiKey"
+            }
+        }
+    },
+    "info": {
+        "description": "REST API of arcana-cloud-go (controller layer).",
+        "title": "Arcana Cloud Go API",
+        "version": "1.0"
+    },
+    "externalDocs": {
+        "description": "",
+        "url": ""
+    },
+    "paths": {
+        "/api/v1/auth/login": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/request.LoginRequest",
+                                        "summary": "request",
+                                        "description": "Login request"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Login request",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_AuthResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "Unauthorized"
+                    }
+                },
+                "summary": "Login with username/email and password",
+                "tags": [
+                    "Authentication"
+                ]
+            }
+        },
+        "/api/v1/auth/logout": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Logout current session",
+                "tags": [
+                    "Authentication"
+                ]
+            }
+        },
+        "/api/v1/auth/logout-all": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Logout all sessions",
+                "tags": [
+                    "Authentication"
+                ]
+            }
+        },
+        "/api/v1/auth/refresh": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/request.RefreshTokenRequest",
+                                        "summary": "request",
+                                        "description": "Refresh token request"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Refresh token request",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_AuthResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "Unauthorized"
+                    }
+                },
+                "summary": "Refresh access token using refresh token",
+                "tags": [
+                    "Authentication"
+                ]
+            }
+        },
+        "/api/v1/auth/register": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/request.RegisterRequest",
+                                        "summary": "request",
+                                        "description": "Registration request"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Registration request",
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_AuthResponse"
+                                }
+                            }
+                        },
+                        "description": "Created"
+                    },
+                    "400": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "Bad Request"
+                    },
+                    "409": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "Conflict"
+                    }
+                },
+                "summary": "Register a new user",
+                "tags": [
+                    "Authentication"
+                ]
+            }
+        },
+        "/api/v1/jobs": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/request.EnqueueJobRequest",
+                                        "summary": "request",
+                                        "description": "Job request"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Job request",
+                    "required": true
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_JobEnqueueResponse"
+                                }
+                            }
+                        },
+                        "description": "Created"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Enqueue a new job",
+                "tags": [
+                    "Jobs"
+                ]
+            }
+        },
+        "/api/v1/jobs/dashboard": {
+            "get": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_QueueStatsResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "summary": "Get jobs dashboard",
+                "tags": [
+                    "Jobs"
+                ]
+            }
+        },
+        "/api/v1/jobs/dlq": {
+            "delete": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Purge DLQ",
+                "tags": [
+                    "Jobs"
+                ]
+            },
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Limit",
+                        "in": "query",
+                        "name": "limit",
+                        "schema": {
+                            "default": 100,
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-array_response_JobResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get DLQ jobs",
+                "tags": [
+                    "Jobs"
+                ]
+            }
+        },
+        "/api/v1/jobs/dlq/{id}/retry": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Job ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Retry DLQ job",
+                "tags": [
+                    "Jobs"
+                ]
+            }
+        },
+        "/api/v1/jobs/queues": {
+            "get": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_QueueStatsResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "summary": "Get queue statistics",
+                "tags": [
+                    "Jobs"
+                ]
+            }
+        },
+        "/api/v1/jobs/scheduled": {
+            "get": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-array_response_ScheduledJobResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get scheduled jobs",
+                "tags": [
+                    "Jobs"
+                ]
+            }
+        },
+        "/api/v1/jobs/{id}": {
+            "delete": {
+                "parameters": [
+                    {
+                        "description": "Job ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Cancel a job",
+                "tags": [
+                    "Jobs"
+                ]
+            },
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Job ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_JobResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get job by ID",
+                "tags": [
+                    "Jobs"
+                ]
+            }
+        },
+        "/api/v1/jobs/{id}/retry": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Job ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Retry a job",
+                "tags": [
+                    "Jobs"
+                ]
+            }
+        },
+        "/api/v1/plugins": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "default": 1,
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "size",
+                        "schema": {
+                            "default": 10,
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_PagedResponse-response_PluginResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List all plugins",
+                "tags": [
+                    "Plugins"
+                ]
+            }
+        },
+        "/api/v1/plugins/health": {
+            "get": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_PluginHealthResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "summary": "Get plugin system health",
+                "tags": [
+                    "Plugins"
+                ]
+            }
+        },
+        "/api/v1/plugins/health/live": {
+            "get": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "additionalProperties": {
+                                        "type": "string"
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "summary": "Kubernetes liveness probe",
+                "tags": [
+                    "Plugins"
+                ]
+            }
+        },
+        "/api/v1/plugins/health/ready": {
+            "get": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "additionalProperties": {
+                                        "type": "string"
+                                    },
+                                    "type": "object"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "summary": "Kubernetes readiness probe",
+                "tags": [
+                    "Plugins"
+                ]
+            }
+        },
+        "/api/v1/plugins/install": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/x-www-form-urlencoded": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "title": "file",
+                                        "type": "file"
+                                    },
+                                    {
+                                        "title": "name",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "version",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "type",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "description",
+                                        "type": "string"
+                                    },
+                                    {
+                                        "title": "author",
+                                        "type": "string"
+                                    }
+                                ]
+                            }
+                        },
+                        "multipart/form-data": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    },
+                    "description": "Plugin file | Plugin name | Plugin version | Plugin type | Plugin description | Plugin author"
+                },
+                "responses": {
+                    "201": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_PluginResponse"
+                                }
+                            }
+                        },
+                        "description": "Created"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Install a new plugin",
+                "tags": [
+                    "Plugins"
+                ]
+            }
+        },
+        "/api/v1/plugins/{key}": {
+            "delete": {
+                "parameters": [
+                    {
+                        "description": "Plugin key",
+                        "in": "path",
+                        "name": "key",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Uninstall a plugin",
+                "tags": [
+                    "Plugins"
+                ]
+            },
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Plugin key",
+                        "in": "path",
+                        "name": "key",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_PluginDetailResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get plugin by key",
+                "tags": [
+                    "Plugins"
+                ]
+            }
+        },
+        "/api/v1/plugins/{key}/disable": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Plugin key",
+                        "in": "path",
+                        "name": "key",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_PluginResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Disable a plugin",
+                "tags": [
+                    "Plugins"
+                ]
+            }
+        },
+        "/api/v1/plugins/{key}/enable": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Plugin key",
+                        "in": "path",
+                        "name": "key",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_PluginResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Enable a plugin",
+                "tags": [
+                    "Plugins"
+                ]
+            }
+        },
+        "/api/v1/ssr/angular/{component}": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Component name",
+                        "in": "path",
+                        "name": "component",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/request.RenderRequest",
+                                        "summary": "request",
+                                        "description": "Render request"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Render request"
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_RenderResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Render Angular component",
+                "tags": [
+                    "SSR"
+                ]
+            }
+        },
+        "/api/v1/ssr/cache/clear": {
+            "post": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Clear SSR cache",
+                "tags": [
+                    "SSR"
+                ]
+            }
+        },
+        "/api/v1/ssr/react/{component}": {
+            "post": {
+                "parameters": [
+                    {
+                        "description": "Component name",
+                        "in": "path",
+                        "name": "component",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/request.RenderRequest",
+                                        "summary": "request",
+                                        "description": "Render request"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Render request"
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_RenderResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Render React component",
+                "tags": [
+                    "SSR"
+                ]
+            }
+        },
+        "/api/v1/ssr/status": {
+            "get": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_SSRStatusResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "summary": "Get SSR engine status",
+                "tags": [
+                    "SSR"
+                ]
+            }
+        },
+        "/api/v1/users": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Page number",
+                        "in": "query",
+                        "name": "page",
+                        "schema": {
+                            "default": 1,
+                            "type": "integer"
+                        }
+                    },
+                    {
+                        "description": "Page size",
+                        "in": "query",
+                        "name": "size",
+                        "schema": {
+                            "default": 10,
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_PagedResponse-response_UserResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "List all users",
+                "tags": [
+                    "Users"
+                ]
+            }
+        },
+        "/api/v1/users/me": {
+            "get": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_UserResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get current user",
+                "tags": [
+                    "Users"
+                ]
+            },
+            "put": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/request.UpdateProfileRequest",
+                                        "summary": "request",
+                                        "description": "Update request"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Update request",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_UserResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Update current user",
+                "tags": [
+                    "Users"
+                ]
+            }
+        },
+        "/api/v1/users/me/password": {
+            "put": {
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "oneOf": [
+                                    {
+                                        "type": "object"
+                                    },
+                                    {
+                                        "$ref": "#/components/schemas/request.ChangePasswordRequest",
+                                        "summary": "request",
+                                        "description": "Password change request"
+                                    }
+                                ]
+                            }
+                        }
+                    },
+                    "description": "Password change request",
+                    "required": true
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Change password",
+                "tags": [
+                    "Users"
+                ]
+            }
+        },
+        "/api/v1/users/username/{username}": {
+            "get": {
+                "parameters": [
+                    {
+                        "description": "Username",
+                        "in": "path",
+                        "name": "username",
+                        "required": true,
+                        "schema": {
+                            "type": "string"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_UserResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get user by username",
+                "tags": [
+                    "Users"
+                ]
+            }
+        },
+        "/api/v1/users/{id}": {
+            "delete": {
+                "parameters": [
+                    {
+                        "description": "User ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Delete user",
+                "tags": [
+                    "Users"
+                ]
+            },
+            "get": {
+                "parameters": [
+                    {
+                        "description": "User ID",
+                        "in": "path",
+                        "name": "id",
+                        "required": true,
+                        "schema": {
+                            "type": "integer"
+                        }
+                    }
+                ],
+                "requestBody": {
+                    "content": {
+                        "application/json": {
+                            "schema": {
+                                "type": "object"
+                            }
+                        }
+                    }
+                },
+                "responses": {
+                    "200": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-response_UserResponse"
+                                }
+                            }
+                        },
+                        "description": "OK"
+                    }
+                },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
+                "summary": "Get user by ID",
+                "tags": [
+                    "Users"
+                ]
+            }
+        }
+    },
+    "openapi": "3.1.0"
+}

@@ -79,6 +79,10 @@ pipeline {
             // Serialize this repo's layered-compose stage: main + PR builds share
             // static compose project/network/container names and collide when concurrent.
             options { lock('ci-go-layered') }
+            // The stack is brought up in "Layered gRPC smoke", reused by "DAST (observe)",
+            // and torn down in this parent stage's post { always } (runs whether either fails).
+            stages {
+            stage("Layered gRPC smoke") {
             steps {
                 sh '''
                         JENKINS_ID=$(hostname)
@@ -101,6 +105,61 @@ pipeline {
                             http://arcana-ci-go-controller:8090 grpc-layered 240
                         docker network disconnect arcana-ci-go-net $JENKINS_ID 2>/dev/null || true
                     '''
+            }
+            }
+            stage("DAST (observe)") {
+            // OBSERVE MODE: OWASP ZAP api-scan driven by the served OpenAPI document
+            // (/api-docs/openapi.json) + safe-qube cross-account (IDOR) checks from
+            // .safe-qube-authz.yaml against the live layered stack. Never fails the build:
+            // any failure marks only this stage UNSTABLE. ZAP only ever targets this
+            // throwaway CI stack. DinD: no workspace bind mounts — docker create + docker cp only.
+            steps {
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                withCredentials([usernamePassword(credentialsId: 'github-credentials', usernameVariable: 'SQ_GH_USER', passwordVariable: 'GITHUB_TOKEN')]) {
+                    sh '''#!/bin/bash
+                        set -euo pipefail
+                        SFX=$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')
+                        ZAP="arcana-dast-zap-$SFX"; SQ="arcana-dast-sq-$SFX"
+                        trap 'docker rm -fv "$ZAP" "$SQ" >/dev/null 2>&1 || true' EXIT
+                        docker rm -fv "$ZAP" "$SQ" >/dev/null 2>&1 || true
+                        NET=arcana-ci-go-net
+                        TARGET=http://arcana-ci-go-controller:8090
+                        ZAP_IMG=zaproxy/zap-stable:2.16.1
+                        SQ_IMG="arcana.boo/arcana/safe-qube:$(tr -d '[:space:]' < tools/safe-qube-dast.version)"
+                        docker image inspect "$SQ_IMG" >/dev/null 2>&1 || docker pull -q "$SQ_IMG" >/dev/null
+                        rm -rf safe-qube-dast-reports && mkdir -p safe-qube-dast-reports
+                        docker create --name "$ZAP" --network "$NET" -v /zap/wrk "$ZAP_IMG" \
+                            zap-api-scan.py -t "$TARGET/api-docs/openapi.json" -f openapi -J zap.json -I -T 10 \
+                            -z "-config scanner.maxScanDurationInMins=8" >/dev/null
+                        docker run --rm -u 0 --volumes-from "$ZAP" --entrypoint chown "$ZAP_IMG" zap:zap /zap/wrk
+                        docker start -a "$ZAP" || true
+                        docker cp "$ZAP":/zap/wrk/zap.json safe-qube-dast-reports/zap.json
+                        docker create --name "$SQ" --network "$NET" -v /src -v /output "$SQ_IMG" \
+                            dast --target "$TARGET" --src /src --zap-report /src/zap.json --ci \
+                            --format json,markdown,sarif,pr-comment -o /output >/dev/null
+                        docker cp .safe-qube-authz.yaml "$SQ":/src/.safe-qube-authz.yaml
+                        docker cp safe-qube-dast-reports/zap.json "$SQ":/src/zap.json
+                        set +e
+                        docker start -a "$SQ"
+                        SQ_RC=$?
+                        set -e
+                        docker cp "$SQ":/output/. safe-qube-dast-reports/ 2>/dev/null || true
+                        if [ -n "${CHANGE_ID:-}" ]; then
+                            SQ_REPO=$(printf '%s' "${CHANGE_URL:-}" | sed -E 's#https://github.com/([^/]+/[^/]+)/pull/.*#\\1#')
+                            docker run --rm -e GITHUB_TOKEN --volumes-from "$SQ" "$SQ_IMG" \
+                                pr-comment /output/safe-qube-pr-comment.md --repo "$SQ_REPO" --pr "$CHANGE_ID" || true
+                        fi
+                        exit $SQ_RC
+                    '''
+                }
+                }
+            }
+            post {
+                always {
+                    archiveArtifacts artifacts: 'safe-qube-dast-reports/**', allowEmptyArchive: true
+                }
+            }
+            }
             }
             post {
                 always {

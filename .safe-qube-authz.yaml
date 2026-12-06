@@ -1,0 +1,29 @@
+# Cross-account access checks run by `safe-qube dast` against the CI layered gRPC stack
+# (Jenkinsfile stage "DAST (observe)"). Paths/shapes from internal/controller/http
+# (user_controller.go, auth_controller.go) and internal/dto (envelope: {"data": AuthResponse}).
+# There is no PUT /users/{id}: profile updates go through PUT /users/me only, so the
+# "B modifies A" check uses the other id-addressed write, DELETE /users/{id} (admin only).
+steps:
+  - name: register A
+    request: {method: POST, path: /api/v1/auth/register, json: {username: "sqa{rand}a", email: "sqa{rand}a@ci.test", password: "Pw{rand}!aA1"}}
+    capture: {a_token: data.access_token, a_id: data.user.id}
+  - name: register B
+    request: {method: POST, path: /api/v1/auth/register, json: {username: "sqa{rand}b", email: "sqa{rand}b@ci.test", password: "Pw{rand}!bB1"}}
+    capture: {b_token: data.access_token}
+checks:
+  - name: A reads own profile
+    control: true
+    request: {method: GET, path: "/api/v1/users/{a_id}", auth: a_token}
+    expect: [200]
+  - name: B cannot read A's profile
+    request: {method: GET, path: "/api/v1/users/{a_id}", auth: b_token}
+    expect: [403, 404]
+  - name: anonymous cannot read A's profile
+    request: {method: GET, path: "/api/v1/users/{a_id}"}
+    expect: [401, 403]
+  - name: normal user cannot list all users (admin only)
+    request: {method: GET, path: /api/v1/users, auth: b_token}
+    expect: [403]
+  - name: B cannot delete A (admin only)
+    request: {method: DELETE, path: "/api/v1/users/{a_id}", auth: b_token}
+    expect: [403, 404]

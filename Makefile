@@ -1,4 +1,4 @@
-.PHONY: all build run test test-unit test-integration test-jobs test-coverage test-coverage-html test-ci test-report test-report-quick test-report-ci test-open-report clean proto docker docker-compose docker-test docker-test-build docker-test-up docker-test-down docker-test-logs docker-test-shell test-with-docker test-monolithic help
+.PHONY: all build run test test-unit test-integration test-jobs test-coverage test-coverage-html test-ci test-report test-report-quick test-report-ci test-open-report clean proto openapi docker docker-compose docker-test docker-test-build docker-test-up docker-test-down docker-test-logs docker-test-shell test-with-docker test-monolithic help
 
 # Variables
 APP_NAME := arcana-cloud-go
@@ -240,16 +240,14 @@ k8s-delete:
 	@echo "Deleting from Kubernetes..."
 	kubectl delete -f deployment/kubernetes/ --ignore-not-found
 
-## swagger: Generate Swagger documentation
-swagger:
-	@echo "Generating Swagger documentation..."
-	@if command -v swag > /dev/null; then \
-		swag init -g cmd/server/main.go -o docs; \
-	else \
-		echo "Installing swag..."; \
-		go install github.com/swaggo/swag/cmd/swag@latest; \
-		swag init -g cmd/server/main.go -o docs; \
-	fi
+## openapi: Regenerate api/openapi/openapi.json (served at /api-docs/openapi.json) from @Router annotations
+SWAG_VERSION := v2.0.0-rc5
+openapi:
+	@echo "Generating OpenAPI document..."
+	go run github.com/swaggo/swag/v2/cmd/swag@$(SWAG_VERSION) init --v3.1 -q -g main.go \
+		-d ./cmd/server,./internal/controller/http,./internal/dto/request,./internal/dto/response \
+		--outputTypes json -o api/openapi
+	mv api/openapi/swagger.json api/openapi/openapi.json
 
 ## migrate: Run database migrations
 migrate:
