@@ -3,6 +3,8 @@ package di
 import (
 	"go.uber.org/fx"
 
+	"github.com/jrjohn/arcana-cloud-go/api/openapi"
+
 	httpctrl "github.com/jrjohn/arcana-cloud-go/internal/controller/http"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/service"
 	"github.com/jrjohn/arcana-cloud-go/internal/middleware"
@@ -16,6 +18,7 @@ var ControllerModule = fx.Module("controller",
 		provideUserController,
 		providePluginController,
 		provideSSRController,
+		provideOpenAPIController,
 	),
 )
 
@@ -46,4 +49,8 @@ func provideSSRController(
 	authMiddleware *middleware.AuthMiddleware,
 ) *httpctrl.SSRController {
 	return httpctrl.NewSSRController(ssrService, authMiddleware)
+}
+
+func provideOpenAPIController() *httpctrl.OpenAPIController {
+	return httpctrl.NewOpenAPIController(openapi.Spec)
 }
