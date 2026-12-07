@@ -33,8 +33,9 @@ func provideUserController(
 	userService service.UserService,
 	securityService *security.SecurityService,
 	authMiddleware *middleware.AuthMiddleware,
+	accessPolicy service.UserAccessPolicy,
 ) *httpctrl.UserController {
-	return httpctrl.NewUserController(userService, securityService, authMiddleware)
+	return httpctrl.NewUserController(userService, securityService, authMiddleware, accessPolicy)
 }
 
 func providePluginController(

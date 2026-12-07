@@ -17,6 +17,7 @@ var ServiceModule = fx.Module("service",
 	fx.Provide(
 		provideAuthService,
 		provideUserService,
+		serviceimpl.NewUserAccessPolicy,
 		providePluginService,
 		provideSSRService,
 	),

@@ -6,7 +6,7 @@
 steps:
   - name: register A
     request: {method: POST, path: /api/v1/auth/register, json: {username: "sqa{rand}a", email: "sqa{rand}a@ci.test", password: "Pw{rand}!aA1"}}
-    capture: {a_token: data.access_token, a_id: data.user.id}
+    capture: {a_token: data.access_token, a_id: data.user.id, a_name: data.user.username}
   - name: register B
     request: {method: POST, path: /api/v1/auth/register, json: {username: "sqa{rand}b", email: "sqa{rand}b@ci.test", password: "Pw{rand}!bB1"}}
     capture: {b_token: data.access_token}
@@ -17,6 +17,13 @@ checks:
     expect: [200]
   - name: B cannot read A's profile
     request: {method: GET, path: "/api/v1/users/{a_id}", auth: b_token}
+    expect: [403, 404]
+  - name: A reads own profile by username
+    control: true
+    request: {method: GET, path: "/api/v1/users/username/{a_name}", auth: a_token}
+    expect: [200]
+  - name: B cannot read A's profile by username
+    request: {method: GET, path: "/api/v1/users/username/{a_name}", auth: b_token}
     expect: [403, 404]
   - name: anonymous cannot read A's profile
     request: {method: GET, path: "/api/v1/users/{a_id}"}

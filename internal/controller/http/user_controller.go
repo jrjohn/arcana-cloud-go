@@ -24,6 +24,7 @@ type UserController struct {
 	userService     service.UserService
 	securityService *security.SecurityService
 	authMiddleware  *middleware.AuthMiddleware
+	accessPolicy    service.UserAccessPolicy
 }
 
 // NewUserController creates a new UserController instance
@@ -31,12 +32,32 @@ func NewUserController(
 	userService service.UserService,
 	securityService *security.SecurityService,
 	authMiddleware *middleware.AuthMiddleware,
+	accessPolicy service.UserAccessPolicy,
 ) *UserController {
 	return &UserController{
 		userService:     userService,
 		securityService: securityService,
 		authMiddleware:  authMiddleware,
+		accessPolicy:    accessPolicy,
 	}
+}
+
+// currentActor builds the authorization subject from the validated JWT claims.
+func (c *UserController) currentActor(ctx *gin.Context) service.Actor {
+	claims := c.securityService.GetCurrentClaims(ctx)
+	if claims == nil {
+		return service.Actor{}
+	}
+	return service.Actor{ID: claims.UserID, Username: claims.Username, Role: claims.Role}
+}
+
+// denyIfForbidden writes 403 and returns true when the policy rejects the caller.
+func denyIfForbidden(ctx *gin.Context, err error) bool {
+	if err == nil {
+		return false
+	}
+	ctx.JSON(http.StatusForbidden, response.NewError[any]("access denied"))
+	return true
 }
 
 // RegisterRoutes registers the user routes
@@ -199,6 +220,10 @@ func (c *UserController) GetByID(ctx *gin.Context) {
 		return
 	}
 
+	if denyIfForbidden(ctx, c.accessPolicy.CanViewUserByID(c.currentActor(ctx), uint(id))) {
+		return
+	}
+
 	user, err := c.userService.GetByID(ctx.Request.Context(), uint(id))
 	if err != nil {
 		switch err {
@@ -226,6 +251,10 @@ func (c *UserController) GetByUsername(ctx *gin.Context) {
 	username := ctx.Param("username")
 	if username == "" {
 		ctx.JSON(http.StatusBadRequest, response.NewError[any]("username is required"))
+		return
+	}
+
+	if denyIfForbidden(ctx, c.accessPolicy.CanViewUserByUsername(c.currentActor(ctx), username)) {
 		return
 	}
 
