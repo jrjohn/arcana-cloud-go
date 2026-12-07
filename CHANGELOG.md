@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.8](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.7...v1.2.8) (2026-12-07)
+
+
+### Bug Fixes
+
+* **security:** 使用者紀錄只限本人或管理員讀取(IDOR) ([cdd649c](https://github.com/jrjohn/arcana-cloud-go/commit/cdd649c9769d832f3a8a04d7030feaf668c0624c))
+* **security:** 使用者紀錄限本人或管理員讀取(IDOR) ([#148](https://github.com/jrjohn/arcana-cloud-go/issues/148)) ([cdd649c](https://github.com/jrjohn/arcana-cloud-go/commit/cdd649c9769d832f3a8a04d7030feaf668c0624c))
+
 ## [1.2.7](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.6...v1.2.7) (2026-12-05)
 
 
