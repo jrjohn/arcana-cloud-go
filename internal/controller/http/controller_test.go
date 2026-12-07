@@ -14,7 +14,9 @@ import (
 	"github.com/gin-gonic/gin"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
+	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/service"
+	serviceimpl "github.com/jrjohn/arcana-cloud-go/internal/domain/service/impl"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/request"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/response"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs"
@@ -418,7 +420,7 @@ func TestNewUserController(t *testing.T) {
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
 
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 	if controller == nil {
 		t.Fatal("NewUserController() returned nil")
 	}
@@ -428,7 +430,7 @@ func TestUserController_List_Success(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.GET("/users", controller.List)
@@ -450,7 +452,7 @@ func TestUserController_List_Error(t *testing.T) {
 	}
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.GET("/users", controller.List)
@@ -469,7 +471,7 @@ func TestUserController_GetCurrentUser_Success(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.GET("/users/me", func(c *gin.Context) {
@@ -491,7 +493,7 @@ func TestUserController_GetCurrentUser_NotAuthenticated(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.GET("/users/me", controller.GetCurrentUser)
@@ -513,7 +515,7 @@ func TestUserController_GetCurrentUser_NotFound(t *testing.T) {
 	}
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.GET("/users/me", func(c *gin.Context) {
@@ -538,7 +540,7 @@ func TestUserController_GetCurrentUser_InternalError(t *testing.T) {
 	}
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.GET("/users/me", func(c *gin.Context) {
@@ -560,7 +562,7 @@ func TestUserController_UpdateCurrentUser_Success(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.PUT("/users/me", func(c *gin.Context) {
@@ -584,7 +586,7 @@ func TestUserController_UpdateCurrentUser_NotAuthenticated(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.PUT("/users/me", controller.UpdateCurrentUser)
@@ -605,7 +607,7 @@ func TestUserController_UpdateCurrentUser_ValidationError(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.PUT("/users/me", func(c *gin.Context) {
@@ -632,7 +634,7 @@ func TestUserController_UpdateCurrentUser_NotFound(t *testing.T) {
 	}
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.PUT("/users/me", func(c *gin.Context) {
@@ -659,7 +661,7 @@ func TestUserController_UpdateCurrentUser_EmailConflict(t *testing.T) {
 	}
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.PUT("/users/me", func(c *gin.Context) {
@@ -686,7 +688,7 @@ func TestUserController_UpdateCurrentUser_InternalError(t *testing.T) {
 	}
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.PUT("/users/me", func(c *gin.Context) {
@@ -710,7 +712,7 @@ func TestUserController_ChangePassword_Success(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.PUT("/users/me/password", func(c *gin.Context) {
@@ -734,7 +736,7 @@ func TestUserController_ChangePassword_NotAuthenticated(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.PUT("/users/me/password", controller.ChangePassword)
@@ -758,7 +760,7 @@ func TestUserController_ChangePassword_InvalidCredentials(t *testing.T) {
 	}
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.PUT("/users/me/password", func(c *gin.Context) {
@@ -782,10 +784,10 @@ func TestUserController_GetByID_Success(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
-	router.GET("/users/:id", controller.GetByID)
+	router.GET("/users/:id", asAdmin(controller.GetByID))
 
 	req := httptest.NewRequest(http.MethodGet, "/users/1", nil)
 	w := httptest.NewRecorder()
@@ -801,10 +803,10 @@ func TestUserController_GetByID_InvalidID(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
-	router.GET("/users/:id", controller.GetByID)
+	router.GET("/users/:id", asAdmin(controller.GetByID))
 
 	req := httptest.NewRequest(http.MethodGet, "/users/invalid", nil)
 	w := httptest.NewRecorder()
@@ -820,10 +822,10 @@ func TestUserController_GetByUsername_Success(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
-	router.GET("/users/username/:username", controller.GetByUsername)
+	router.GET("/users/username/:username", asAdmin(controller.GetByUsername))
 
 	req := httptest.NewRequest(http.MethodGet, "/users/username/testuser", nil)
 	w := httptest.NewRecorder()
@@ -839,7 +841,7 @@ func TestUserController_Delete_Success(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.DELETE("/users/:id", controller.Delete)
@@ -858,7 +860,7 @@ func TestUserController_Delete_InvalidID(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.DELETE("/users/:id", controller.Delete)
@@ -880,7 +882,7 @@ func TestUserController_Delete_Error(t *testing.T) {
 	}
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	router.DELETE("/users/:id", controller.Delete)
@@ -1629,7 +1631,7 @@ func TestUserController_RegisterRoutes(t *testing.T) {
 	userService := mocks.NewMockUserService()
 	securityService, jwtProvider := setupSecurityService(t)
 	authMiddleware := setupAuthMiddleware(t, jwtProvider, securityService)
-	controller := NewUserController(userService, securityService, authMiddleware)
+	controller := newUserControllerForTest(userService, securityService, authMiddleware)
 
 	router := setupTestRouter()
 	controller.RegisterRoutes(router.Group("/api/v1"))
@@ -1940,5 +1942,17 @@ func TestSSRController_RegisterRoutes(t *testing.T) {
 
 	if w.Code != http.StatusOK {
 		t.Errorf("RegisterRoutes() status route = %v, want 200", w.Code)
+	}
+}
+
+func newUserControllerForTest(userService service.UserService, securityService *security.SecurityService, authMiddleware *middleware.AuthMiddleware) *UserController {
+	return NewUserController(userService, securityService, authMiddleware, serviceimpl.NewUserAccessPolicy())
+}
+
+// asAdmin runs h with admin claims set, as the auth middleware would.
+func asAdmin(h gin.HandlerFunc) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		c.Set(security.ContextKeyClaims, &security.UserClaims{UserID: 99, Username: "admin", Role: entity.RoleAdmin})
+		h(c)
 	}
 }
