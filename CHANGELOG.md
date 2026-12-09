@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.9](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.8...v1.2.9) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.0 ([#154](https://github.com/jrjohn/arcana-cloud-go/issues/154)) ([741e432](https://github.com/jrjohn/arcana-cloud-go/commit/741e4320ccb8134e7a52a484811427dabb19072e))
+* **deps:** update module google.golang.org/grpc to v1.85.1 ([#153](https://github.com/jrjohn/arcana-cloud-go/issues/153)) ([654fa55](https://github.com/jrjohn/arcana-cloud-go/commit/654fa5504d2c5f8c3759d9b5e19b011baf0c7e60))
+
 ## [1.2.8](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.7...v1.2.8) (2026-12-07)
 
 
