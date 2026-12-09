@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.10](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.9...v1.2.10) (2026-12-09)
+
+
+### Bug Fixes
+
+* **deps:** update module golang.org/x/crypto to v0.61.0 ([#156](https://github.com/jrjohn/arcana-cloud-go/issues/156)) ([ffbc72e](https://github.com/jrjohn/arcana-cloud-go/commit/ffbc72e86dad8610144e80d9967690d672c3e545))
+
 ## [1.2.9](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.8...v1.2.9) (2026-12-09)
 
 
