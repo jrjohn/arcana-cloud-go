@@ -12,6 +12,7 @@ import (
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
 	httpctrl "github.com/jrjohn/arcana-cloud-go/internal/controller/http"
 	grpcctrl "github.com/jrjohn/arcana-cloud-go/internal/controller/grpc"
+	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
 	"github.com/jrjohn/arcana-cloud-go/internal/middleware"
 )
 
@@ -55,7 +56,18 @@ func provideHTTPServer(cfg *config.ServerConfig, router *gin.Engine) *http.Serve
 	}
 }
 
-func provideGRPCServer(cfg *config.GRPCConfig, logger *zap.Logger) (*grpcctrl.Server, error) {
+func provideGRPCServer(cfg *config.GRPCConfig, deployCfg *config.DeploymentConfig, logger *zap.Logger) (*grpcctrl.Server, error) {
+	// The gRPC port only carries inter-layer traffic. When gRPC is in use the
+	// shared secret is mandatory: refuse to start without it.
+	if deployCfg.IsGRPC() {
+		secret, err := interlayer.LoadSecret()
+		if err != nil {
+			return nil, err
+		}
+		serverCfg := *cfg
+		serverCfg.SharedSecret = secret
+		cfg = &serverCfg
+	}
 	return grpcctrl.NewServer(cfg, logger)
 }
 

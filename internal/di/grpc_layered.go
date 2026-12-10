@@ -17,6 +17,7 @@ import (
 	repograpc "github.com/jrjohn/arcana-cloud-go/internal/domain/repository/grpc"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/service"
 	grpcclient "github.com/jrjohn/arcana-cloud-go/internal/grpc/client"
+	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
 	"github.com/jrjohn/arcana-cloud-go/internal/security"
 )
 
@@ -69,6 +70,9 @@ func provideRepositoryGRPCClient(
 	}
 
 	clientConfig := grpcclient.DefaultClientConfig(configs.RepositoryHost, configs.RepositoryPort)
+	if err := attachSharedSecret(clientConfig, deployConfig); err != nil {
+		return nil, err
+	}
 	client, err := grpcclient.NewGRPCClient(clientConfig, logger.Named("repo-grpc-client"))
 	if err != nil {
 		return nil, err
@@ -88,6 +92,9 @@ func provideServiceGRPCClient(
 	}
 
 	clientConfig := grpcclient.DefaultClientConfig(configs.ServiceHost, configs.ServicePort)
+	if err := attachSharedSecret(clientConfig, deployConfig); err != nil {
+		return nil, err
+	}
 	client, err := grpcclient.NewGRPCClient(clientConfig, logger.Named("svc-grpc-client"))
 	if err != nil {
 		return nil, err
@@ -202,6 +209,20 @@ func startRepositoryLayerGRPCServer(
 			return nil
 		},
 	})
+}
+
+// attachSharedSecret makes inter-layer clients send the shared secret.
+// With the gRPC protocol the secret is mandatory.
+func attachSharedSecret(clientConfig *grpcclient.GRPCClientConfig, deployConfig *config.DeploymentConfig) error {
+	if !deployConfig.IsGRPC() {
+		return nil
+	}
+	secret, err := interlayer.LoadSecret()
+	if err != nil {
+		return err
+	}
+	clientConfig.SharedSecret = secret
+	return nil
 }
 
 func getEnvOrDefault(key, defaultValue string) string {

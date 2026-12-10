@@ -10,6 +10,7 @@ import (
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/jrjohn/arcana-cloud-go/api/proto/pb"
+	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
 )
 
 // GRPCClientConfig holds configuration for gRPC client connections
@@ -20,6 +21,8 @@ type GRPCClientConfig struct {
 	MaxRetries      int
 	KeepAlive       time.Duration
 	InsecureEnabled bool
+	// SharedSecret, when set, is attached to every call as inter-layer credentials.
+	SharedSecret string
 }
 
 // DefaultClientConfig returns default gRPC client configuration
@@ -56,6 +59,12 @@ func NewGRPCClient(config *GRPCClientConfig, logger *zap.Logger) (*GRPCClient, e
 	opts = append(opts,
 		grpc.WithDefaultCallOptions(grpc.WaitForReady(true)),
 	)
+	if config.SharedSecret != "" {
+		opts = append(opts,
+			grpc.WithChainUnaryInterceptor(interlayer.UnaryClientInterceptor(config.SharedSecret)),
+			grpc.WithChainStreamInterceptor(interlayer.StreamClientInterceptor(config.SharedSecret)),
+		)
+	}
 
 	logger.Info("connecting to gRPC server", zap.String("target", target))
 

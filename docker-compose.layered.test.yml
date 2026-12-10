@@ -64,6 +64,7 @@ services:
       ARCANA_REDIS_PASSWORD: ""
       # JWT
       JWT_SECRET: test-secret-key-for-testing-purposes-only-32chars
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:-test-grpc-shared-secret-for-local-tests-only-32chars}
       ARCANA_JWT_ACCESS_TOKEN_DURATION: 1h
       ARCANA_JWT_REFRESH_TOKEN_DURATION: 720h
       # Deployment - Monolithic mode with gRPC
@@ -81,7 +82,9 @@ services:
       ARCANA_SSR_ENABLED: "false"
     ports:
       - "8081:8080"
-      - "9091:9090"
+    # gRPC is internal-only (not published to the host)
+    expose:
+      - "9090"
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
       interval: 5s
@@ -122,6 +125,7 @@ services:
       ARCANA_REDIS_PASSWORD: ""
       # JWT
       JWT_SECRET: test-secret-key-for-testing-purposes-only-32chars
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:-test-grpc-shared-secret-for-local-tests-only-32chars}
       ARCANA_JWT_ACCESS_TOKEN_DURATION: 1h
       ARCANA_JWT_REFRESH_TOKEN_DURATION: 720h
       # Deployment - Monolithic mode with gRPC
@@ -178,6 +182,7 @@ services:
       ARCANA_REDIS_PASSWORD: ""
       # JWT
       JWT_SECRET: test-secret-key-for-testing-purposes-only-32chars
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:-test-grpc-shared-secret-for-local-tests-only-32chars}
       # Deployment - Repository layer
       ARCANA_DEPLOYMENT_MODE: layered
       ARCANA_DEPLOYMENT_LAYER: repository
@@ -188,8 +193,9 @@ services:
       ARCANA_PLUGIN_ENABLED: "false"
       # SSR
       ARCANA_SSR_ENABLED: "false"
-    ports:
-      - "9190:9090"
+    # gRPC is internal-only (not published to the host)
+    expose:
+      - "9090"
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
       interval: 5s
@@ -227,6 +233,7 @@ services:
       ARCANA_REDIS_PASSWORD: ""
       # JWT
       JWT_SECRET: test-secret-key-for-testing-purposes-only-32chars
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:-test-grpc-shared-secret-for-local-tests-only-32chars}
       # Deployment - Service layer
       ARCANA_DEPLOYMENT_MODE: layered
       ARCANA_DEPLOYMENT_LAYER: service
@@ -240,8 +247,9 @@ services:
       ARCANA_PLUGIN_ENABLED: "false"
       # SSR
       ARCANA_SSR_ENABLED: "false"
-    ports:
-      - "9191:9091"
+    # gRPC is internal-only (not published to the host)
+    expose:
+      - "9091"
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8081/health"]
       interval: 5s
@@ -277,6 +285,7 @@ services:
       ARCANA_REDIS_PASSWORD: ""
       # JWT
       JWT_SECRET: test-secret-key-for-testing-purposes-only-32chars
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:-test-grpc-shared-secret-for-local-tests-only-32chars}
       # Deployment - Controller layer
       ARCANA_DEPLOYMENT_MODE: layered
       ARCANA_DEPLOYMENT_LAYER: controller
@@ -331,6 +340,7 @@ services:
       ARCANA_REDIS_PASSWORD: ""
       # JWT
       JWT_SECRET: test-secret-key-for-testing-purposes-only-32chars
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:-test-grpc-shared-secret-for-local-tests-only-32chars}
       ARCANA_JWT_ACCESS_TOKEN_DURATION: 1h
       ARCANA_JWT_REFRESH_TOKEN_DURATION: 720h
       # Deployment

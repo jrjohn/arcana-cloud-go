@@ -83,6 +83,12 @@ type GRPCConfig struct {
 	CertFile   string `mapstructure:"cert_file"`
 	KeyFile    string `mapstructure:"key_file"`
 	CAFile     string `mapstructure:"ca_file"`
+	// ReflectionEnabled exposes gRPC server reflection (development only;
+	// env ARCANA_GRPC_REFLECTION_ENABLED=true).
+	ReflectionEnabled bool `mapstructure:"reflection_enabled"`
+	// SharedSecret is the inter-layer secret, populated from
+	// GRPC_SHARED_SECRET by the DI layer (never from config files).
+	SharedSecret string `mapstructure:"-"`
 }
 
 // DatabaseConfig holds database connection settings
@@ -199,6 +205,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("grpc.host", "0.0.0.0")
 	v.SetDefault("grpc.port", 9090)
 	v.SetDefault("grpc.tls_enabled", false)
+	v.SetDefault("grpc.reflection_enabled", false)
 
 	// Database defaults
 	v.SetDefault("database.driver", "mysql")
