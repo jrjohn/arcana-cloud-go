@@ -10,8 +10,8 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
-	httpctrl "github.com/jrjohn/arcana-cloud-go/internal/controller/http"
 	grpcctrl "github.com/jrjohn/arcana-cloud-go/internal/controller/grpc"
+	httpctrl "github.com/jrjohn/arcana-cloud-go/internal/controller/http"
 	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
 	"github.com/jrjohn/arcana-cloud-go/internal/middleware"
 )
@@ -20,6 +20,7 @@ import (
 var HTTPServerModule = fx.Module("http_server",
 	fx.Provide(provideGinEngine),
 	fx.Provide(provideHTTPServer),
+	fx.Invoke(registerHealthRoutes),
 	fx.Invoke(registerHTTPRoutes),
 	fx.Invoke(startHTTPServer),
 )
@@ -84,14 +85,6 @@ type Controllers struct {
 }
 
 func registerHTTPRoutes(router *gin.Engine, controllers Controllers) {
-	// Health endpoints
-	router.GET("/health", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "healthy"})
-	})
-	router.GET("/ready", func(c *gin.Context) {
-		c.JSON(http.StatusOK, gin.H{"status": "ready"})
-	})
-
 	// Generated OpenAPI document (unauthenticated, JSON only)
 	controllers.APIDoc.RegisterRoutes(router)
 

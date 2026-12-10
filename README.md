@@ -1,10 +1,8 @@
 # Arcana Cloud Go: Enterprise Go Microservices Platform
 
-[![Architecture Rating](.github/badges/architecture-rating-8-60-10-gold-svg-82128b68.svg)](#architecture-rating)
 [![Go Version](.github/badges/go-1-26-00add8-8aa0b6a6.svg)](https://go.dev/)
 [![gRPC](.github/badges/grpc-1-85-244c5a-a6c77edc.svg)](https://grpc.io/)
-[![License](.github/badges/license-mit-blue-svg-fd43213b.svg)](LICENSE)
-[![Tests](.github/badges/tests-28-passing-brightgreen-e48173e3.svg)](tests/)
+![License](.github/badges/license-mit-blue-svg-fd43213b.svg)
 
 <!-- agent-managed badges START -->
 <p align="center">
@@ -33,64 +31,28 @@
 
 ## Overview
 
-Enterprise-grade cloud platform built with Go 1.26+, featuring a sophisticated architecture designed for maximum performance and flexibility. The platform achieves an **8.60/10 architecture rating** through its dual-protocol support, multi-database DAO layer, and native Go performance advantages.
+Enterprise Go cloud platform template (Go 1.26+, Gin, gRPC, fx DI). Every item in the
+**Core Features** table below is either wired into the running server and covered by tests,
+or explicitly marked *Experimental* with its current state. The machine-checked mapping from
+each claim to code and tests is [`docs/readme-claims.yaml`](docs/readme-claims.yaml)
+(arch-qube rule `readme-claims`).
 
-## Architecture Rating
-
-**8.60/10**
-
-## Core Technical Highlights
-
-**Dual-Protocol Architecture**: The system implements both gRPC and HTTP REST endpoints, with gRPC delivering **1.80x faster** performance on average. Go's efficient goroutine model enables handling 100,000+ concurrent connections with minimal memory overhead.
-
-**Multi-Database DAO Layer**: Flexible data access layer supporting **MySQL, PostgreSQL, and MongoDB** through a unified interface. Switch databases via configuration without code changes.
-
-**Five Deployment Modes**: From single-binary monolithic deployments to Kubernetes-orchestrated gRPC microservices, the platform supports five deployment configurations. Each mode maintains feature parity while optimizing for different operational requirements.
-
-**Native Go Performance**: Compiled binaries with ~50MB memory footprint, sub-millisecond latencies, and 50,000+ ops/sec throughput. No JVM warmup, instant startup times.
-
-## Performance Benchmarks
-
-### Protocol Comparison
-
-| Operation | HTTP (ms) | gRPC (ms) | Speedup |
-|-----------|-----------|-----------|---------|
-| Get User | ~2.5 | ~0.8 | **3.1x** |
-| List Users | ~4.0 | ~2.5 | 1.6x |
-| Create User | ~5.0 | ~3.5 | 1.4x |
-| Update User | ~4.5 | ~3.0 | 1.5x |
-| Delete User | ~3.5 | ~2.5 | 1.4x |
-| **Average** | **~4.0** | **~2.2** | **1.80x** |
-
-### Deployment Mode Performance
-
-| Mode | Avg Latency | P95 Latency | Throughput | Memory |
-|------|-------------|-------------|------------|--------|
-| **Monolithic** | 0.40ms | 0.55ms | 60,000 ops/s | 45 MB |
-| **Layered+gRPC** | 0.65ms | 0.85ms | 50,000 ops/s | 48 MB |
-| **K8s+gRPC** | 0.85ms | 1.10ms | 40,000 ops/s | 50 MB |
-| **Layered+HTTP** | 1.15ms | 1.45ms | 30,000 ops/s | 49 MB |
-| **K8s+HTTP** | 1.35ms | 1.70ms | 25,000 ops/s | 51 MB |
-
-### Go vs Java Comparison
-
-| Metric | Go (This Project) | Java (SpringBoot) | Advantage |
-|--------|-------------------|-------------------|-----------|
-| Memory Usage | ~50 MB | ~200 MB | **4x less** |
-| Startup Time | ~100ms | ~3-5s | **30-50x faster** |
-| Binary Size | ~25 MB | ~150 MB JAR | **6x smaller** |
-| Cold Start | Instant | JIT warmup needed | **Go wins** |
-| gRPC Speedup | 1.80x | 2.50x | Java slightly better |
+No benchmark numbers are published: earlier versions of this README listed latency,
+throughput, memory and "1.80x faster gRPC" figures that had no reproducible benchmark behind
+them, so they were removed (2026-12-10).
 
 ## Deployment Modes
 
-| Mode | Protocol | Database | Layer Separation | Use Case |
-|------|----------|----------|------------------|----------|
-| **Monolithic** | N/A | Direct | Single process | Development, small deployments |
-| **Layered + HTTP** | HTTP REST | Via Service | Microservices | Simple multi-tier |
-| **Layered + gRPC** | gRPC | Via Service | Microservices | High-performance multi-tier |
-| **K8s + HTTP** | HTTP REST | Via Service | Pods | Cloud-native, HTTP only |
-| **K8s + gRPC** | gRPC | Via Service | Pods | **Production, maximum performance** |
+| Mode | Inter-layer protocol | Manifests | Verified by |
+|------|----------------------|-----------|-------------|
+| **Monolithic** | in-process | `deployment/docker/docker-compose.yaml`, `deployment/kubernetes/deployment.yaml` | unit + integration tests |
+| **Layered + gRPC (Docker Compose)** | gRPC | `deployment/docker/docker-compose.layered.yaml`, `deployment/layered/docker-compose-ci-grpc.yml` | CI layered gRPC stage, `tests/integration/layered_grpc_test.go` |
+| **Kubernetes layered + gRPC** | gRPC | `deployment/kubernetes/layered/` | CI kind cluster (`deployment/kubernetes/ci/kind-ci-grpc.yaml`) |
+
+`ARCANA_DEPLOYMENT_PROTOCOL=http` is accepted by the config loader, but there is **no HTTP
+inter-layer client**: layered mode only works over gRPC. Inter-layer gRPC is plaintext
+(mTLS code exists but is not wired — see Experimental below), so run the layers on a private
+network.
 
 ### Layered Architecture
 
@@ -113,7 +75,7 @@ Enterprise-grade cloud platform built with Go 1.26+, featuring a sophisticated a
                                        │ gRPC
                     ┌──────────────────▼──────────────────┐
                     │       Repository Layer              │
-                    │    (Data Access, DAO, Caching)      │
+                    │         (Data Access, DAO)          │
                     │           Port: 9090                │
                     └──────────────────┬──────────────────┘
                                        │
@@ -129,14 +91,28 @@ Enterprise-grade cloud platform built with Go 1.26+, featuring a sophisticated a
 
 | Category | Features |
 |----------|----------|
-| **Architecture** | Clean Architecture, 3-layer separation, fx DI, 5 deployment modes |
-| **Database** | Multi-database DAO (MySQL, PostgreSQL, MongoDB), GORM ORM, connection pooling |
-| **Protocol** | Dual-protocol (gRPC + HTTP REST), Protocol Buffers, Gin framework |
-| **Security** | JWT authentication, bcrypt passwords, CORS, rate limiting, request validation |
-| **Plugin System** | Go native plugins, hot-reload, state management, extension points |
-| **SSR Engine** | React/Angular support, V8 JavaScript runtime, render caching |
+| **Architecture** | Clean Architecture with 3-layer separation and fx DI |
+| **Deployment** | 3 deployment modes: monolithic, layered gRPC (Docker Compose), Kubernetes layered gRPC |
+| **Database** | Multi-database DAO (MySQL, PostgreSQL via GORM; MongoDB) selected by config |
+| **Protocol** | Dual-protocol: HTTP REST (Gin) + gRPC (Protocol Buffers) |
+| **Security** | JWT authentication with access/refresh tokens |
+| **Security** | bcrypt password hashing |
+| **Security** | CORS middleware |
+| **Security** | Request validation via Gin binding tags |
+| **Security** | Rate limiting — Experimental: `internal/resilience` has a limiter with tests, but no middleware uses it; no request is rate limited |
+| **Plugins** | Plugin registry REST API (install / enable / disable / uninstall, admin only) |
+| **Plugins** | Go native `.so` plugin loading — Experimental: plugins are loaded at boot when `plugin.auto_load` is set, but never started and their extension points (routes, middleware, events) are not mounted; hot-reload is not implemented |
+| **SSR** | Server-side rendering endpoints — Experimental: no JavaScript engine is embedded; `/api/v1/ssr` returns placeholder HTML (cached) |
 | **Jobs** | Background workers, Redis-backed queues, distributed locking, scheduling |
-| **Observability** | Structured logging (zap), health probes, request tracing |
+| **Observability** | Structured logging (zap) |
+| **Observability** | Health probes `/health` and `/ready` |
+| **Observability** | Request ID tracing (`X-Request-ID`) |
+| **Experimental** | mTLS (`internal/security/tls/`) — Experimental: code + no callers; inter-layer gRPC is plaintext |
+| **Experimental** | Circuit breaker / retry (`internal/resilience/`) — Experimental: unit-tested, not used by any client |
+| **Experimental** | OpenTelemetry tracing (`internal/observability/`) — Experimental: no tracer provider is initialised |
+| **Experimental** | Config server (`internal/configserver/`) — Experimental: not started by the server |
+| **Experimental** | GraphQL gateway (`internal/controller/graphql/`) — Experimental: no route registered |
+| **Experimental** | WebSocket hub (`internal/websocket/`) — Experimental: no `/ws` route registered |
 
 ## Database DAO Layer
 
@@ -156,50 +132,6 @@ type UserDAO interface {
 // ARCANA_DATABASE_DRIVER=postgres → GORM PostgreSQL DAO
 // ARCANA_DATABASE_DRIVER=mongodb  → MongoDB DAO
 ```
-
-## Architecture Evaluation
-
-| Category | Score | Details |
-|----------|-------|---------|
-| Clean Architecture | 8.5/10 | Three-layer separation with clear boundaries, fx DI |
-| Scalability | 8.5/10 | Five deployment modes, horizontal scaling, stateless design |
-| Extensibility | 7.5/10 | Go plugins (limited vs OSGi), extension points |
-| Protocol Support | 9.0/10 | Dual-protocol with 1.80x gRPC performance gain |
-| Security | 8.5/10 | JWT + bcrypt, CORS, validation (no mTLS yet) |
-| Testing | 9.0/10 | 428+ tests, unit + integration + e2e |
-| Modern Stack | 9.5/10 | Go 1.26, gRPC 1.85, latest dependencies |
-| Configuration | 8.0/10 | Viper config, env vars, YAML (no centralized config) |
-| Observability | 7.5/10 | Zap logging, health probes, request ID tracing |
-| Documentation | 8.0/10 | API docs, deployment guides |
-| **Database Flexibility** | **9.5/10** | **DAO layer: MySQL, PostgreSQL, MongoDB** |
-| **Performance** | **9.5/10** | **Native Go: 50MB RAM, instant startup, 50K+ ops/s** |
-| **Overall** | **8.60/10** | |
-
-## Strengths
-
-| Strength | Description |
-|----------|-------------|
-| Native Performance | Go's compiled binaries with ~50MB memory footprint |
-| Instant Startup | No JVM warmup, immediate request handling |
-| Multi-Database DAO | Switch MySQL/PostgreSQL/MongoDB via config |
-| Dual Protocol | gRPC (1.80x faster) + HTTP REST |
-| Flexible Deployment | Single codebase, 5 deployment configurations |
-| Kubernetes Ready | Layered microservices with K8s manifests |
-| Lightweight | 25MB binary vs 150MB+ Java JARs |
-| Concurrency | Goroutines handle 100K+ connections efficiently |
-
-## Trade-offs vs Java/SpringBoot
-
-| Aspect | Go Advantage | Java Advantage |
-|--------|--------------|----------------|
-| Memory | 4x less RAM usage | - |
-| Startup | 30-50x faster cold start | - |
-| Binary | 6x smaller deployable | - |
-| Ecosystem | - | Richer library ecosystem |
-| Plugins | - | OSGi hot-deploy is more mature |
-| gRPC Speed | - | 2.5x vs 1.8x speedup |
-| Config | - | Spring Cloud Config |
-| Resilience | - | Resilience4j circuit breakers |
 
 ## Quick Start
 
@@ -233,10 +165,10 @@ make dev
 
 ```bash
 # Monolithic mode
-docker compose -f docker-compose.yml up -d
+docker compose -f deployment/docker/docker-compose.yaml up -d
 
 # Layered microservices mode
-docker compose -f docker-compose.layered.test.yml up -d
+docker compose -f deployment/docker/docker-compose.layered.yaml up -d
 
 # Kubernetes layered mode
 kubectl apply -k deployment/kubernetes/layered/
@@ -326,8 +258,7 @@ arcana-cloud-go/
 │   ├── jobs/                  # Background job system
 │   ├── middleware/            # HTTP middleware
 │   ├── plugin/                # Plugin system
-│   ├── security/              # JWT, password hashing
-│   └── ssr/                   # Server-side rendering
+│   └── security/              # JWT, password hashing
 ├── pkg/                       # Shared packages
 ├── tests/integration/         # Integration tests
 └── scripts/                   # Utility scripts
@@ -336,46 +267,22 @@ arcana-cloud-go/
 ## Testing
 
 ```bash
-# Unit tests (428+ tests)
+# Unit tests (what CI runs: go test -tags '!integration' ./...)
 make test
 
-# Integration tests
+# Integration tests (MySQL / PostgreSQL / MongoDB / Redis via docker compose)
 make test-integration
 
-# Docker-based full test
+# Docker-based layered test
 docker compose -f docker-compose.layered.test.yml up test-runner-layered
-
-# Kubernetes layered test
-kubectl apply -k deployment/kubernetes/layered/
 ```
 
 ### Test Summary
 
-| Category | Count | Status |
-|----------|-------|--------|
-| Unit Tests | 380+ | Passing |
-| Integration Tests | 48+ | Passing |
-| **Total** | **428+** | **100% Pass** |
-
-## Roadmap
-
-- [x] mTLS for gRPC inter-layer communication
-- [x] Circuit breaker pattern (resilience)
-- [x] Distributed tracing (OpenTelemetry)
-- [x] Centralized configuration service
-- [x] GraphQL gateway option
-- [x] WebSocket support
-
-### Recently Added Features
-
-| Feature | Location | Description |
-|---------|----------|-------------|
-| **mTLS** | `internal/security/tls/` | Mutual TLS for secure gRPC inter-layer communication |
-| **Circuit Breaker** | `internal/resilience/` | Circuit breaker, retry, and rate limiting patterns |
-| **OpenTelemetry** | `internal/observability/` | Distributed tracing with OTLP/stdout exporters |
-| **Config Server** | `internal/configserver/` | Centralized configuration with hot reload |
-| **GraphQL Gateway** | `internal/controller/graphql/` | GraphQL API with playground support |
-| **WebSocket** | `internal/websocket/` | Real-time communication with rooms and broadcasting |
+Measured 2026-12-10 with the CI command (`Dockerfile.ci` tester stage):
+**712 top-level tests passed, 80 skipped** (skips need a live Redis / database), statement
+coverage **37.2%** (`go tool cover`). Integration tests (`-tags integration`, `tests/integration/`)
+are not part of that count.
 
 ## License
 
@@ -384,12 +291,3 @@ MIT License
 ## Based On
 
 Go implementation of [arcana-cloud-springboot](https://github.com/jrjohn/arcana-cloud-springboot) enterprise platform.
-
-| Feature | SpringBoot | Go |
-|---------|------------|-----|
-| Rating | 9.40/10 | 8.60/10 |
-| Memory | ~200 MB | ~50 MB |
-| Startup | ~3-5s | ~100ms |
-| gRPC Speedup | 2.5x | 1.8x |
-| Plugin System | OSGi | Go plugins |
-| Config | Spring Cloud | Viper |
