@@ -1,0 +1,157 @@
+# README claim -> wiring + tests ledger, checked by arch-qube rule `readme-claims` (#23).
+# Format: ~/Documents/projects/arcana-arch-qube docs/readme-claims.md
+version: 1
+claims:
+  - id: clean-architecture-fx
+    readme: "Clean Architecture with 3-layer separation and fx DI"
+    wired:
+      - symbol: AppModule
+        from: cmd/server/main.go
+      - NewPluginService
+    tests:
+      - internal/domain/service/impl/plugin_service_impl_test.go
+      - TestNewPluginService
+  - id: deployment-modes
+    readme: "3 deployment modes: monolithic, layered gRPC (Docker Compose), Kubernetes layered gRPC"
+    wired:
+      - symbol: GRPCServerModule
+        from: internal/di/app.go
+    tests:
+      - tests/integration/layered_grpc_test.go
+      - TestIntegration_Layered_gRPC_FullFlow
+  - id: multi-db-dao
+    readme: "Multi-database DAO (MySQL, PostgreSQL via GORM; MongoDB) selected by config"
+    wired:
+      - symbol: NewIDCounter
+        from: internal/di/dao.go
+    tests:
+      - tests/integration/dao_integration_test.go
+      - TestIntegration_MySQL_UserDAO
+      - TestIntegration_Postgres_UserDAO
+      - TestIntegration_MongoDB_UserDAO
+  - id: dual-protocol
+    readme: "Dual-protocol: HTTP REST (Gin) + gRPC (Protocol Buffers)"
+    wired:
+      - GRPCServerModule
+      - NewPluginController
+    tests:
+      - internal/controller/grpc/server_test.go
+      - TestNewServer
+      - TestAuthController_Login_Success
+  - id: jwt
+    readme: "JWT authentication with access/refresh tokens"
+    wired:
+      - symbol: NewJWTProvider
+        from: internal/di/security.go
+    tests:
+      - internal/security/jwt_test.go
+      - TestJWTProvider_GenerateAccessToken
+      - TestJWTProvider_ValidateRefreshToken_Expired
+  - id: bcrypt
+    readme: "bcrypt password hashing"
+    wired:
+      - symbol: NewPasswordHasher
+        from: internal/di/security.go
+    tests:
+      - internal/security/password_test.go
+      - TestPasswordHasher_Verify
+  - id: cors
+    readme: "CORS middleware"
+    wired:
+      - symbol: DefaultCORSConfig
+        from: internal/di/server.go
+    tests:
+      - TestCORS
+      - TestDefaultCORSConfig
+  - id: request-validation
+    readme: "Request validation via Gin binding tags"
+    wired:
+      - symbol: RegisterRequest
+    tests:
+      - TestAuthController_Register_ValidationError
+      - TestAuthController_Login_ValidationError
+  - id: rate-limiting
+    readme: "Rate limiting — Experimental"
+    status: experimental
+    tests: []
+  - id: plugin-registry
+    readme: "Plugin registry REST API (install / enable / disable / uninstall, admin only)"
+    wired:
+      - symbol: NewPluginController
+        from: internal/di/controller.go
+      - NewPluginService
+    tests:
+      - TestPluginService_Install_Success
+      - TestPluginService_Enable_FromDisabled
+      - TestPluginService_Uninstall_NotFound
+  - id: go-native-plugins
+    readme: "Go native `.so` plugin loading — Experimental"
+    status: experimental
+    tests: []
+  - id: ssr
+    readme: "Server-side rendering endpoints — Experimental"
+    status: experimental
+    tests: []
+  - id: jobs
+    readme: "Background workers, Redis-backed queues, distributed locking, scheduling"
+    wired:
+      - symbol: NewRedisQueue
+        from: internal/di/jobs.go
+      - symbol: NewLockManager
+        from: internal/di/jobs.go
+      - symbol: NewScheduler
+        from: internal/di/jobs.go
+      - NewWorkerPool
+    tests:
+      - TestRedisQueue_Enqueue_Scheduled
+      - TestLockManager_HeartbeatExtendsLock
+      - TestScheduler_RegisterJob_InvalidCron
+      - TestWorkerPool_ProcessJob
+  - id: zap-logging
+    readme: "Structured logging (zap)"
+    wired:
+      - symbol: LoggerModule
+        from: internal/di/app.go
+    tests:
+      - pkg/logger/logger_test.go
+      - TestNew_DevelopmentVsProduction
+  - id: health-probes
+    readme: "Health probes `/health` and `/ready`"
+    wired:
+      - symbol: registerHealthRoutes
+        from: internal/di/server.go
+    tests:
+      - internal/di/server_test.go
+      - TestHealthProbes_ServedByProductionEngine
+  - id: request-id
+    readme: "Request ID tracing (`X-Request-ID`)"
+    wired:
+      - symbol: RequestID
+        from: internal/di/server.go
+    tests:
+      - TestRequestID
+      - TestGetRequestID
+  - id: mtls
+    readme: "mTLS (`internal/security/tls/`) — Experimental"
+    status: experimental
+    tests: []
+  - id: circuit-breaker
+    readme: "Circuit breaker / retry (`internal/resilience/`) — Experimental"
+    status: experimental
+    tests: []
+  - id: opentelemetry
+    readme: "OpenTelemetry tracing (`internal/observability/`) — Experimental"
+    status: experimental
+    tests: []
+  - id: config-server
+    readme: "Config server (`internal/configserver/`) — Experimental"
+    status: experimental
+    tests: []
+  - id: graphql
+    readme: "GraphQL gateway (`internal/controller/graphql/`) — Experimental"
+    status: experimental
+    tests: []
+  - id: websocket
+    readme: "WebSocket hub (`internal/websocket/`) — Experimental"
+    status: experimental
+    tests: []
