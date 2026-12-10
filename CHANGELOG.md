@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.11](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.10...v1.2.11) (2026-12-10)
+
+
+### Bug Fixes
+
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.2 ([#163](https://github.com/jrjohn/arcana-cloud-go/issues/163)) ([9956c6e](https://github.com/jrjohn/arcana-cloud-go/commit/9956c6eab02311bc649a2a2cbe1d636aecf20fcb))
+* **deps:** update module go.mongodb.org/mongo-driver/v2 to v2.10.2 ([#164](https://github.com/jrjohn/arcana-cloud-go/issues/164)) ([7dd8115](https://github.com/jrjohn/arcana-cloud-go/commit/7dd811509d2786f81947ca04b33f688be3fe93da))
+
 ## [1.2.10](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.9...v1.2.10) (2026-12-09)
 
 
