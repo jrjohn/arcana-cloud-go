@@ -35,6 +35,7 @@ func TestIntegration_Layered_gRPC_RepositoryLayer_UserService(t *testing.T) {
 
 	logger := zap.NewNop()
 	config := grpcclient.DefaultClientConfig(host, port)
+	config.SharedSecret = os.Getenv("GRPC_SHARED_SECRET")
 	client, err := grpcclient.NewGRPCClient(config, logger)
 	require.NoError(t, err)
 	defer client.Close()
@@ -137,6 +138,7 @@ func TestIntegration_Layered_gRPC_ServiceLayer_AuthService(t *testing.T) {
 
 	logger := zap.NewNop()
 	config := grpcclient.DefaultClientConfig(host, port)
+	config.SharedSecret = os.Getenv("GRPC_SHARED_SECRET")
 	client, err := grpcclient.NewGRPCClient(config, logger)
 	require.NoError(t, err)
 	defer client.Close()
@@ -222,11 +224,13 @@ func TestIntegration_Layered_gRPC_FullFlow(t *testing.T) {
 
 	// Connect to both layers
 	repoConfig := grpcclient.DefaultClientConfig(repoHost, getEnvInt("TEST_REPOSITORY_GRPC_PORT", 9090))
+	repoConfig.SharedSecret = os.Getenv("GRPC_SHARED_SECRET")
 	repoClient, err := grpcclient.NewGRPCClient(repoConfig, logger)
 	require.NoError(t, err)
 	defer repoClient.Close()
 
 	svcConfig := grpcclient.DefaultClientConfig(svcHost, getEnvInt("TEST_SERVICE_GRPC_PORT", 9091))
+	svcConfig.SharedSecret = os.Getenv("GRPC_SHARED_SECRET")
 	svcClient, err := grpcclient.NewGRPCClient(svcConfig, logger)
 	require.NoError(t, err)
 	defer svcClient.Close()

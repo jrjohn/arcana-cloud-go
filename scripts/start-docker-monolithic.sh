@@ -19,6 +19,9 @@ if [ ! -f .env ]; then
     echo "Please update .env with your configuration, especially JWT_SECRET"
 fi
 
+# Inter-layer gRPC secret (required). Generate one if not provided.
+export GRPC_SHARED_SECRET="${GRPC_SHARED_SECRET:-$(openssl rand -hex 32)}"
+
 # Build and start
 docker-compose -f deployment/docker/docker-compose.yaml up --build -d
 
@@ -27,7 +30,6 @@ echo "Services started successfully!"
 echo ""
 echo "Access points:"
 echo "  - REST API:    http://localhost:8080"
-echo "  - gRPC:        localhost:9090"
 echo "  - Health:      http://localhost:8080/health"
 echo ""
 echo "View logs: docker-compose -f deployment/docker/docker-compose.yaml logs -f"

@@ -125,6 +125,7 @@ kubectl create secret generic ci-credentials -n "${NS}" \
     --from-literal=mysql-password="${CI_DB_PW}" \
     --from-literal=database-password="${CI_DB_PW}" \
     --from-literal=jwt-secret="$(openssl rand -hex 32)" \
+    --from-literal=grpc-shared-secret="$(openssl rand -hex 32)" \
     --dry-run=client -o yaml | kubectl apply -f -
 for attempt in $(seq 1 3); do
     if kubectl apply -f "${MANIFEST}" 2>&1; then

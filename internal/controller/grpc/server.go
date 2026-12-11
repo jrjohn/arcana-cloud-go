@@ -11,6 +11,7 @@ import (
 	"google.golang.org/grpc/reflection"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
+	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
 )
 
 // Server wraps the gRPC server
@@ -35,17 +36,25 @@ func NewServer(cfg *config.GRPCConfig, logger *zap.Logger) (*Server, error) {
 	}
 
 	// Add interceptors
+	// Every RPC on this port is inter-layer traffic and must carry the
+	// shared secret. An empty/short secret rejects all calls.
 	opts = append(opts,
 		grpc.ChainUnaryInterceptor(
-			LoggingInterceptor(logger),
 			RecoveryInterceptor(logger),
+			interlayer.UnaryServerInterceptor(cfg.SharedSecret),
+			LoggingInterceptor(logger),
+		),
+		grpc.ChainStreamInterceptor(
+			interlayer.StreamServerInterceptor(cfg.SharedSecret),
 		),
 	)
 
 	server := grpc.NewServer(opts...)
 
-	// Enable reflection for development
-	reflection.Register(server)
+	// Reflection only when explicitly enabled for development.
+	if cfg.ReflectionEnabled {
+		reflection.Register(server)
+	}
 
 	return &Server{
 		server: server,

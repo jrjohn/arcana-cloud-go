@@ -10,7 +10,9 @@ namespace: arcana-cloud-layered
 #     --from-literal=ARCANA_DATABASE_PASSWORD="$(openssl rand -hex 16)" \
 #     --from-literal=MYSQL_ROOT_PASSWORD="$(openssl rand -hex 16)" \
 #     --from-literal=ARCANA_REDIS_PASSWORD= \
-#     --from-literal=JWT_SECRET="$(openssl rand -hex 32)"
+#     --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
+#     --from-literal=GRPC_SHARED_SECRET="$(openssl rand -hex 32)"
+# (GRPC_SHARED_SECRET: inter-layer gRPC auth, see docs/inter-layer-grpc-auth.md)
 resources:
   - namespace.yaml
   - mysql.yaml

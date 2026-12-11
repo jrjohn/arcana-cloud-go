@@ -56,9 +56,13 @@ services:
       JWT_SECRET: ${JWT_SECRET:-change-this-in-production}
       ARCANA_DEPLOYMENT_MODE: monolithic
       ARCANA_DEPLOYMENT_PROTOCOL: grpc
+      # Inter-layer gRPC secret (required, no default). gRPC stays on the
+      # internal network; only the HTTP API is published.
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:?GRPC_SHARED_SECRET must be set (>=32 chars)}
     ports:
       - "8080:8080"
-      - "9090:9090"
+    expose:
+      - "9090"
     depends_on:
       mysql:
         condition: service_healthy

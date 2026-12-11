@@ -270,6 +270,11 @@ spec:
                 secretKeyRef:
                   name: ci-credentials
                   key: jwt-secret
+            - name: GRPC_SHARED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ci-credentials
+                  key: grpc-shared-secret
           readinessProbe:
             httpGet:
               path: /health
@@ -396,6 +401,11 @@ spec:
                 secretKeyRef:
                   name: ci-credentials
                   key: jwt-secret
+            - name: GRPC_SHARED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ci-credentials
+                  key: grpc-shared-secret
           readinessProbe:
             httpGet:
               path: /health
@@ -518,6 +528,11 @@ spec:
                 secretKeyRef:
                   name: ci-credentials
                   key: jwt-secret
+            - name: GRPC_SHARED_SECRET
+              valueFrom:
+                secretKeyRef:
+                  name: ci-credentials
+                  key: grpc-shared-secret
           readinessProbe:
             httpGet:
               path: /health
