@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.2.13](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.12...v1.2.13) (2026-12-11)
+
+
+### Bug Fixes
+
+* **deps:** update module go.mongodb.org/mongo-driver/v2 to v2.11.0 ([#167](https://github.com/jrjohn/arcana-cloud-go/issues/167)) ([fbc15b1](https://github.com/jrjohn/arcana-cloud-go/commit/fbc15b1ab694d7aaa5f392e5ca0ca9ce7f02a415))
+* **deps:** update module google.golang.org/grpc to v1.86.0 ([#168](https://github.com/jrjohn/arcana-cloud-go/issues/168)) ([da51343](https://github.com/jrjohn/arcana-cloud-go/commit/da51343ea85aa283b8ed331171974436bc35b1c4))
+
 ## [1.2.12](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.11...v1.2.12) (2026-12-11)
 
 
