@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.12](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.11...v1.2.12) (2026-12-11)
+
+
+### Bug Fixes
+
+* **security:** 強化層間 gRPC 存取控制 ([#161](https://github.com/jrjohn/arcana-cloud-go/issues/161)) ([781adbc](https://github.com/jrjohn/arcana-cloud-go/commit/781adbc143e8d706ff7925d4e21bda80f9b67249))
+
 ## [1.2.11](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.10...v1.2.11) (2026-12-10)
 
 
