@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.2.14](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.13...v1.2.14) (2026-12-15)
+
+
+### Bug Fixes
+
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.7.3 ([#170](https://github.com/jrjohn/arcana-cloud-go/issues/170)) ([f1cc30f](https://github.com/jrjohn/arcana-cloud-go/commit/f1cc30f26c0d017cd40e777597e632b63f322803))
+
 ## [1.2.13](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.12...v1.2.13) (2026-12-11)
 
 
