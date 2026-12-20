@@ -71,9 +71,17 @@ claims:
       - TestAuthController_Register_ValidationError
       - TestAuthController_Login_ValidationError
   - id: rate-limiting
-    readme: "Rate limiting — Experimental"
-    status: experimental
-    tests: []
+    readme: "Rate limiting: per-client-IP token bucket"
+    wired:
+      - symbol: NewRateLimiter
+        from: internal/di/server.go
+    tests:
+      - internal/middleware/ratelimit_test.go
+      - TestRateLimit_Returns429OverQuotaPerClientIP
+      - TestRateLimit_SweepEvictsIdleKeepsActive
+      - TestRateLimiter_SweeperStopsWithLifecycle
+      - TestAPIGroup_RateLimited
+      - TestAPIGroup_RateLimitDisabled
   - id: plugin-registry
     readme: "Plugin registry REST API (install / enable / disable / uninstall, admin only)"
     wired:
@@ -86,10 +94,6 @@ claims:
       - TestPluginService_Uninstall_NotFound
   - id: go-native-plugins
     readme: "Go native `.so` plugin loading — Experimental"
-    status: experimental
-    tests: []
-  - id: ssr
-    readme: "Server-side rendering endpoints — Experimental"
     status: experimental
     tests: []
   - id: jobs
@@ -135,23 +139,42 @@ claims:
     readme: "mTLS (`internal/security/tls/`) — Experimental"
     status: experimental
     tests: []
-  - id: circuit-breaker
-    readme: "Circuit breaker / retry (`internal/resilience/`) — Experimental"
-    status: experimental
-    tests: []
+  - id: prometheus-metrics
+    readme: "Prometheus metrics at `/metrics`"
+    wired:
+      - symbol: MetricsMiddleware
+        from: internal/di/server.go
+      - symbol: NewMetricsProvider
+        from: internal/di/observability.go
+    tests:
+      - internal/di/server_test.go
+      - TestMetrics_RequestIncrementsCounter
+      - TestMetrics_DisabledHasNoEndpoint
   - id: opentelemetry
-    readme: "OpenTelemetry tracing (`internal/observability/`) — Experimental"
-    status: experimental
-    tests: []
-  - id: config-server
-    readme: "Config server (`internal/configserver/`) — Experimental"
-    status: experimental
-    tests: []
-  - id: graphql
-    readme: "GraphQL gateway (`internal/controller/graphql/`) — Experimental"
-    status: experimental
-    tests: []
-  - id: websocket
-    readme: "WebSocket hub (`internal/websocket/`) — Experimental"
-    status: experimental
-    tests: []
+    readme: "OpenTelemetry tracing: HTTP server spans"
+    wired:
+      - symbol: TracingMiddleware
+        from: internal/di/server.go
+      - symbol: NewTracingProvider
+        from: internal/di/observability.go
+      - symbol: UnaryServerInterceptor
+        from: internal/di/server.go
+    tests:
+      - internal/di/server_test.go
+      - TestTracing_RequestProducesSpan
+  - id: circuit-breaker
+    readme: "Circuit breaker + retry on inter-layer gRPC clients"
+    wired:
+      - symbol: NewCircuitBreaker
+        from: internal/di/resilience.go
+      - symbol: IsTransient
+        from: internal/di/resilience.go
+      - symbol: ResilienceUnaryClientInterceptor
+        from: internal/grpc/client/client.go
+    tests:
+      - internal/grpc/client/resilience_test.go
+      - TestCircuitBreaker_OpensFailsFastThenRecovers
+      - TestCircuitBreaker_BusinessErrorsDoNotOpen
+      - TestRetry_TransientErrorRetriedUntilSuccess
+      - TestRetry_NonTransientErrorNotRetried
+      - TestClientPolicies_AttachedToInterLayerClient

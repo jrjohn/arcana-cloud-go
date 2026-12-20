@@ -14,17 +14,19 @@ var AppModule = fx.Options(
 	ConfigModule,
 	LoggerModule,
 	DatabaseModule,
-	DAOModule,          // DAO layer (between Database and Repository)
-	RepositoryModule,   // Repository layer (delegates to DAO)
+	DAOModule,        // DAO layer (between Database and Repository)
+	RepositoryModule, // Repository layer (delegates to DAO)
 	SecurityModule,
 	ServiceModule,
+	ObservabilityModule,
+	ResilienceModule,
 	MiddlewareModule,
 	ControllerModule,
 	PluginModule,
-	JobsModule,         // Job worker system
+	JobsModule, // Job worker system
 	HTTPServerModule,
 	GRPCServerModule,
-	GRPCLayeredModule,  // Layered gRPC architecture
+	GRPCLayeredModule, // Layered gRPC architecture
 )
 
 // PrintBanner prints the application startup banner

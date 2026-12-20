@@ -62,6 +62,7 @@ type ServiceGRPCClient struct {
 func provideRepositoryGRPCClient(
 	configs *GRPCClientConfigs,
 	deployConfig *config.DeploymentConfig,
+	policies *ClientPolicies,
 	logger *zap.Logger,
 ) (*RepositoryGRPCClient, error) {
 	// Only create client if we're NOT the repository layer (i.e., we need to call it)
@@ -73,6 +74,7 @@ func provideRepositoryGRPCClient(
 	if err := attachSharedSecret(clientConfig, deployConfig); err != nil {
 		return nil, err
 	}
+	attachClientPolicies(clientConfig, policies, "repo")
 	client, err := grpcclient.NewGRPCClient(clientConfig, logger.Named("repo-grpc-client"))
 	if err != nil {
 		return nil, err
@@ -84,6 +86,7 @@ func provideRepositoryGRPCClient(
 func provideServiceGRPCClient(
 	configs *GRPCClientConfigs,
 	deployConfig *config.DeploymentConfig,
+	policies *ClientPolicies,
 	logger *zap.Logger,
 ) (*ServiceGRPCClient, error) {
 	// Only create client if we're the controller layer (i.e., we need to call service layer)
@@ -95,6 +98,7 @@ func provideServiceGRPCClient(
 	if err := attachSharedSecret(clientConfig, deployConfig); err != nil {
 		return nil, err
 	}
+	attachClientPolicies(clientConfig, policies, "svc")
 	client, err := grpcclient.NewGRPCClient(clientConfig, logger.Named("svc-grpc-client"))
 	if err != nil {
 		return nil, err

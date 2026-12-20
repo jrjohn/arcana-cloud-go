@@ -271,3 +271,19 @@ type tracedServerStream struct {
 func (s *tracedServerStream) Context() context.Context {
 	return s.ctx
 }
+
+// MetricsMiddleware records http_requests_total and
+// http_request_duration_seconds for every request handled by the engine.
+// The route template (c.FullPath) is used as the label to keep cardinality
+// bounded; unmatched routes are labelled "unmatched".
+func MetricsMiddleware(mp *MetricsProvider) gin.HandlerFunc {
+	return func(c *gin.Context) {
+		start := time.Now()
+		c.Next()
+		route := c.FullPath()
+		if route == "" {
+			route = "unmatched"
+		}
+		mp.RecordHTTPRequest(c.Request.Context(), c.Request.Method, route, c.Writer.Status(), time.Since(start))
+	}
+}

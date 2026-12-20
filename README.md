@@ -99,20 +99,17 @@ network.
 | **Security** | bcrypt password hashing |
 | **Security** | CORS middleware |
 | **Security** | Request validation via Gin binding tags |
-| **Security** | Rate limiting — Experimental: `internal/resilience` has a limiter with tests, but no middleware uses it; no request is rate limited |
+| **Security** | Rate limiting: per-client-IP token bucket on `/api/v1`, 429 + `Retry-After` over quota; idle client buckets are evicted after `idle_ttl` (default 10m) (`ARCANA_RESILIENCE_RATE_LIMIT_*`) |
 | **Plugins** | Plugin registry REST API (install / enable / disable / uninstall, admin only) |
 | **Plugins** | Go native `.so` plugin loading — Experimental: plugins are loaded at boot when `plugin.auto_load` is set, but never started and their extension points (routes, middleware, events) are not mounted; hot-reload is not implemented |
-| **SSR** | Server-side rendering endpoints — Experimental: no JavaScript engine is embedded; `/api/v1/ssr` returns placeholder HTML (cached) |
 | **Jobs** | Background workers, Redis-backed queues, distributed locking, scheduling |
 | **Observability** | Structured logging (zap) |
 | **Observability** | Health probes `/health` and `/ready` |
 | **Observability** | Request ID tracing (`X-Request-ID`) |
+| **Observability** | Prometheus metrics at `/metrics` (`http_requests_total`, `http_request_duration_seconds` per route) |
+| **Observability** | OpenTelemetry tracing: HTTP server spans + inter-layer gRPC client/server spans with context propagation; off by default (`ARCANA_OBSERVABILITY_TRACING_ENABLED=true`, OTLP exporter) |
+| **Resilience** | Circuit breaker + retry on inter-layer gRPC clients: transient codes (Unavailable, DeadlineExceeded, ResourceExhausted, Aborted) are retried with backoff and trip the breaker; business errors do neither (`ARCANA_RESILIENCE_CIRCUIT_BREAKER_*`, `ARCANA_RESILIENCE_RETRY_*`) |
 | **Experimental** | mTLS (`internal/security/tls/`) — Experimental: code + no callers; inter-layer gRPC is plaintext |
-| **Experimental** | Circuit breaker / retry (`internal/resilience/`) — Experimental: unit-tested, not used by any client |
-| **Experimental** | OpenTelemetry tracing (`internal/observability/`) — Experimental: no tracer provider is initialised |
-| **Experimental** | Config server (`internal/configserver/`) — Experimental: not started by the server |
-| **Experimental** | GraphQL gateway (`internal/controller/graphql/`) — Experimental: no route registered |
-| **Experimental** | WebSocket hub (`internal/websocket/`) — Experimental: no `/ws` route registered |
 
 ## Database DAO Layer
 

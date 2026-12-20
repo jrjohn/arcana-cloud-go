@@ -13,9 +13,9 @@ import (
 type DeploymentMode string
 
 const (
-	DeploymentMonolithic  DeploymentMode = "monolithic"
-	DeploymentLayered     DeploymentMode = "layered"
-	DeploymentKubernetes  DeploymentMode = "kubernetes"
+	DeploymentMonolithic DeploymentMode = "monolithic"
+	DeploymentLayered    DeploymentMode = "layered"
+	DeploymentKubernetes DeploymentMode = "kubernetes"
 )
 
 // DeploymentLayer represents which layer this instance serves
@@ -47,15 +47,61 @@ const (
 
 // Config holds all application configuration
 type Config struct {
-	App        AppConfig        `mapstructure:"app"`
-	Server     ServerConfig     `mapstructure:"server"`
-	Database   DatabaseConfig   `mapstructure:"database"`
-	Redis      RedisConfig      `mapstructure:"redis"`
-	JWT        JWTConfig        `mapstructure:"jwt"`
-	Deployment DeploymentConfig `mapstructure:"deployment"`
-	Plugin     PluginConfig     `mapstructure:"plugin"`
-	SSR        SSRConfig        `mapstructure:"ssr"`
-	GRPC       GRPCConfig       `mapstructure:"grpc"`
+	App           AppConfig           `mapstructure:"app"`
+	Server        ServerConfig        `mapstructure:"server"`
+	Database      DatabaseConfig      `mapstructure:"database"`
+	Redis         RedisConfig         `mapstructure:"redis"`
+	JWT           JWTConfig           `mapstructure:"jwt"`
+	Deployment    DeploymentConfig    `mapstructure:"deployment"`
+	Plugin        PluginConfig        `mapstructure:"plugin"`
+	SSR           SSRConfig           `mapstructure:"ssr"`
+	GRPC          GRPCConfig          `mapstructure:"grpc"`
+	Resilience    ResilienceConfig    `mapstructure:"resilience"`
+	Observability ObservabilityConfig `mapstructure:"observability"`
+}
+
+// ResilienceConfig holds the rate limiting, circuit breaker and retry settings
+// applied on the live request paths (HTTP API and inter-layer gRPC client).
+type ResilienceConfig struct {
+	RateLimit      RateLimitConfig      `mapstructure:"rate_limit"`
+	CircuitBreaker CircuitBreakerConfig `mapstructure:"circuit_breaker"`
+	Retry          RetryConfig          `mapstructure:"retry"`
+}
+
+// RateLimitConfig is a per-client-IP token bucket for /api routes.
+type RateLimitConfig struct {
+	Enabled bool          `mapstructure:"enabled"`
+	Rate    int           `mapstructure:"rate"`
+	Period  time.Duration `mapstructure:"period"`
+	Burst   int           `mapstructure:"burst"`
+	// IdleTTL evicts a client IP's bucket after this long without requests.
+	IdleTTL time.Duration `mapstructure:"idle_ttl"`
+}
+
+// CircuitBreakerConfig guards outbound inter-layer gRPC calls.
+type CircuitBreakerConfig struct {
+	Enabled          bool          `mapstructure:"enabled"`
+	FailureThreshold int           `mapstructure:"failure_threshold"`
+	SuccessThreshold int           `mapstructure:"success_threshold"`
+	OpenTimeout      time.Duration `mapstructure:"open_timeout"`
+}
+
+// RetryConfig retries transient outbound inter-layer gRPC failures.
+type RetryConfig struct {
+	Enabled         bool          `mapstructure:"enabled"`
+	MaxAttempts     int           `mapstructure:"max_attempts"`
+	InitialInterval time.Duration `mapstructure:"initial_interval"`
+	MaxInterval     time.Duration `mapstructure:"max_interval"`
+}
+
+// ObservabilityConfig holds Prometheus metrics and OpenTelemetry tracing settings.
+type ObservabilityConfig struct {
+	MetricsEnabled bool    `mapstructure:"metrics_enabled"`
+	MetricsPath    string  `mapstructure:"metrics_path"`
+	TracingEnabled bool    `mapstructure:"tracing_enabled"`
+	TraceExporter  string  `mapstructure:"trace_exporter"` // stdout, otlp-grpc, otlp-http
+	OTLPEndpoint   string  `mapstructure:"otlp_endpoint"`
+	SamplingRate   float64 `mapstructure:"sampling_rate"`
 }
 
 // AppConfig holds application-level settings
@@ -241,6 +287,29 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("plugin.plugins_directory", "./plugins")
 	v.SetDefault("plugin.auto_load", true)
 	v.SetDefault("plugin.hot_reload", true)
+
+	// Resilience defaults (env: ARCANA_RESILIENCE_RATE_LIMIT_ENABLED, ...)
+	v.SetDefault("resilience.rate_limit.enabled", true)
+	v.SetDefault("resilience.rate_limit.rate", 100)
+	v.SetDefault("resilience.rate_limit.period", time.Second)
+	v.SetDefault("resilience.rate_limit.burst", 200)
+	v.SetDefault("resilience.rate_limit.idle_ttl", 10*time.Minute)
+	v.SetDefault("resilience.circuit_breaker.enabled", true)
+	v.SetDefault("resilience.circuit_breaker.failure_threshold", 5)
+	v.SetDefault("resilience.circuit_breaker.success_threshold", 2)
+	v.SetDefault("resilience.circuit_breaker.open_timeout", 30*time.Second)
+	v.SetDefault("resilience.retry.enabled", true)
+	v.SetDefault("resilience.retry.max_attempts", 3)
+	v.SetDefault("resilience.retry.initial_interval", 100*time.Millisecond)
+	v.SetDefault("resilience.retry.max_interval", 2*time.Second)
+
+	// Observability defaults (env: ARCANA_OBSERVABILITY_TRACING_ENABLED, ...)
+	v.SetDefault("observability.metrics_enabled", true)
+	v.SetDefault("observability.metrics_path", "/metrics")
+	v.SetDefault("observability.tracing_enabled", false)
+	v.SetDefault("observability.trace_exporter", "otlp-grpc")
+	v.SetDefault("observability.otlp_endpoint", "localhost:4317")
+	v.SetDefault("observability.sampling_rate", 1.0)
 
 	// SSR defaults
 	v.SetDefault("ssr.enabled", true)
