@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.3.0](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.15...v1.3.0) (2026-12-20)
+
+
+### Features
+
+* 限流/斷路器/重試/監控接上並轉正,README 拿掉 SSR/GraphQL/WebSocket/config server ([#174](https://github.com/jrjohn/arcana-cloud-go/issues/174)) ([521c385](https://github.com/jrjohn/arcana-cloud-go/commit/521c3855c227d9246335693196e5092a6046f88c))
+
 ## [1.2.15](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.14...v1.2.15) (2026-12-16)
 
 
