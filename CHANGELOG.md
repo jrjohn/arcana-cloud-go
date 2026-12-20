@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.0](https://github.com/jrjohn/arcana-cloud-go/compare/v1.3.0...v1.4.0) (2026-12-20)
+
+
+### Features
+
+* **grpc:** 層間 gRPC 接上 mTLS(預設關),與共享密鑰並存 ([#176](https://github.com/jrjohn/arcana-cloud-go/issues/176)) ([0103865](https://github.com/jrjohn/arcana-cloud-go/commit/0103865b939469e98cf83136d7c21dd304db978c))
+
 ## [1.3.0](https://github.com/jrjohn/arcana-cloud-go/compare/v1.2.15...v1.3.0) (2026-12-20)
 
 
