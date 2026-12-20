@@ -12,6 +12,7 @@ import (
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
 	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
+	mtls "github.com/jrjohn/arcana-cloud-go/internal/security/tls"
 )
 
 // Server wraps the gRPC server
@@ -27,8 +28,15 @@ type Server struct {
 func NewServer(cfg *config.GRPCConfig, logger *zap.Logger, extra ...grpc.UnaryServerInterceptor) (*Server, error) {
 	var opts []grpc.ServerOption
 
-	// Add TLS if enabled
-	if cfg.TLSEnabled {
+	// mTLS (server requires and verifies client certs) takes precedence over
+	// plain server-side TLS.
+	if cfg.MTLSEnabled {
+		creds, err := mtls.NewMTLSProvider(mtls.FromGRPCConfig(cfg)).ServerCredentials()
+		if err != nil {
+			return nil, fmt.Errorf("failed to load mTLS credentials: %w", err)
+		}
+		opts = append(opts, grpc.Creds(creds))
+	} else if cfg.TLSEnabled {
 		creds, err := credentials.NewServerTLSFromFile(cfg.CertFile, cfg.KeyFile)
 		if err != nil {
 			return nil, fmt.Errorf("failed to load TLS credentials: %w", err)

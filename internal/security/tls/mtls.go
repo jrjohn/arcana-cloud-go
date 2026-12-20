@@ -7,7 +7,21 @@ import (
 	"os"
 
 	"google.golang.org/grpc/credentials"
+
+	"github.com/jrjohn/arcana-cloud-go/internal/config"
 )
+
+// FromGRPCConfig builds the mTLS settings for inter-layer gRPC from the
+// application's gRPC config.
+func FromGRPCConfig(cfg *config.GRPCConfig) *MTLSConfig {
+	return &MTLSConfig{
+		Enabled:    cfg.MTLSEnabled,
+		CertFile:   cfg.CertFile,
+		KeyFile:    cfg.KeyFile,
+		CAFile:     cfg.CAFile,
+		ServerName: cfg.ServerName,
+	}
+}
 
 // MTLSConfig holds mTLS configuration
 type MTLSConfig struct {

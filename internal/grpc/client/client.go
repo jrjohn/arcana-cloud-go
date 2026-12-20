@@ -7,6 +7,7 @@ import (
 
 	"go.uber.org/zap"
 	"google.golang.org/grpc"
+	"google.golang.org/grpc/credentials"
 	"google.golang.org/grpc/credentials/insecure"
 
 	"github.com/jrjohn/arcana-cloud-go/api/proto/pb"
@@ -22,6 +23,9 @@ type GRPCClientConfig struct {
 	MaxRetries      int
 	KeepAlive       time.Duration
 	InsecureEnabled bool
+	// TransportCredentials, when set (e.g. mTLS), replaces the insecure
+	// transport.
+	TransportCredentials credentials.TransportCredentials
 	// SharedSecret, when set, is attached to every call as inter-layer credentials.
 	SharedSecret string
 	// CircuitBreaker and Retry, when non-nil, guard every unary call.
@@ -58,7 +62,9 @@ func NewGRPCClient(config *GRPCClientConfig, logger *zap.Logger) (*GRPCClient, e
 	target := fmt.Sprintf("%s:%d", config.Host, config.Port)
 
 	var opts []grpc.DialOption
-	if config.InsecureEnabled {
+	if config.TransportCredentials != nil {
+		opts = append(opts, grpc.WithTransportCredentials(config.TransportCredentials))
+	} else if config.InsecureEnabled {
 		opts = append(opts, grpc.WithTransportCredentials(insecure.NewCredentials()))
 	}
 

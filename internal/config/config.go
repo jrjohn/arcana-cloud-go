@@ -129,6 +129,14 @@ type GRPCConfig struct {
 	CertFile   string `mapstructure:"cert_file"`
 	KeyFile    string `mapstructure:"key_file"`
 	CAFile     string `mapstructure:"ca_file"`
+	// MTLSEnabled turns on mutual TLS for inter-layer gRPC (env
+	// ARCANA_GRPC_MTLS_ENABLED=true). The server then requires and verifies a
+	// client certificate signed by CAFile, and inter-layer clients present
+	// CertFile/KeyFile and verify the server against CAFile. Off by default.
+	MTLSEnabled bool `mapstructure:"mtls_enabled"`
+	// ServerName is the name clients expect in the server certificate
+	// (env ARCANA_GRPC_SERVER_NAME). Empty means the dialled host name.
+	ServerName string `mapstructure:"server_name"`
 	// ReflectionEnabled exposes gRPC server reflection (development only;
 	// env ARCANA_GRPC_REFLECTION_ENABLED=true).
 	ReflectionEnabled bool `mapstructure:"reflection_enabled"`
@@ -251,6 +259,11 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("grpc.host", "0.0.0.0")
 	v.SetDefault("grpc.port", 9090)
 	v.SetDefault("grpc.tls_enabled", false)
+	v.SetDefault("grpc.mtls_enabled", false)
+	v.SetDefault("grpc.cert_file", "")
+	v.SetDefault("grpc.key_file", "")
+	v.SetDefault("grpc.ca_file", "")
+	v.SetDefault("grpc.server_name", "")
 	v.SetDefault("grpc.reflection_enabled", false)
 
 	// Database defaults

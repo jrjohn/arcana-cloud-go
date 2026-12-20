@@ -2,6 +2,7 @@ package di
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"strconv"
 
@@ -19,6 +20,7 @@ import (
 	grpcclient "github.com/jrjohn/arcana-cloud-go/internal/grpc/client"
 	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
 	"github.com/jrjohn/arcana-cloud-go/internal/security"
+	mtls "github.com/jrjohn/arcana-cloud-go/internal/security/tls"
 )
 
 // GRPCLayeredModule provides layered gRPC architecture dependencies
@@ -61,6 +63,7 @@ type ServiceGRPCClient struct {
 
 func provideRepositoryGRPCClient(
 	configs *GRPCClientConfigs,
+	grpcCfg *config.GRPCConfig,
 	deployConfig *config.DeploymentConfig,
 	policies *ClientPolicies,
 	logger *zap.Logger,
@@ -74,6 +77,9 @@ func provideRepositoryGRPCClient(
 	if err := attachSharedSecret(clientConfig, deployConfig); err != nil {
 		return nil, err
 	}
+	if err := attachMTLS(clientConfig, grpcCfg); err != nil {
+		return nil, err
+	}
 	attachClientPolicies(clientConfig, policies, "repo")
 	client, err := grpcclient.NewGRPCClient(clientConfig, logger.Named("repo-grpc-client"))
 	if err != nil {
@@ -85,6 +91,7 @@ func provideRepositoryGRPCClient(
 
 func provideServiceGRPCClient(
 	configs *GRPCClientConfigs,
+	grpcCfg *config.GRPCConfig,
 	deployConfig *config.DeploymentConfig,
 	policies *ClientPolicies,
 	logger *zap.Logger,
@@ -96,6 +103,9 @@ func provideServiceGRPCClient(
 
 	clientConfig := grpcclient.DefaultClientConfig(configs.ServiceHost, configs.ServicePort)
 	if err := attachSharedSecret(clientConfig, deployConfig); err != nil {
+		return nil, err
+	}
+	if err := attachMTLS(clientConfig, grpcCfg); err != nil {
 		return nil, err
 	}
 	attachClientPolicies(clientConfig, policies, "svc")
@@ -226,6 +236,21 @@ func attachSharedSecret(clientConfig *grpcclient.GRPCClientConfig, deployConfig 
 		return err
 	}
 	clientConfig.SharedSecret = secret
+	return nil
+}
+
+// attachMTLS makes inter-layer clients present a client certificate and
+// verify the server when grpc.mtls_enabled is on. It runs alongside (not
+// instead of) the shared secret.
+func attachMTLS(clientConfig *grpcclient.GRPCClientConfig, grpcCfg *config.GRPCConfig) error {
+	if grpcCfg == nil || !grpcCfg.MTLSEnabled {
+		return nil
+	}
+	creds, err := mtls.NewMTLSProvider(mtls.FromGRPCConfig(grpcCfg)).ClientCredentials()
+	if err != nil {
+		return fmt.Errorf("inter-layer mTLS: %w", err)
+	}
+	clientConfig.TransportCredentials = creds
 	return nil
 }
 

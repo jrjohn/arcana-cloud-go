@@ -535,3 +535,28 @@ func BenchmarkConfig_Validate(b *testing.B) {
 		cfg.Validate()
 	}
 }
+
+func TestLoad_GRPCMTLSFromEnv(t *testing.T) {
+	t.Setenv("ARCANA_JWT_SECRET", "test-secret-key")
+	t.Setenv("ARCANA_DATABASE_NAME", "test-db")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	if cfg.GRPC.MTLSEnabled {
+		t.Fatal("grpc.mtls_enabled must default to false")
+	}
+	t.Setenv("ARCANA_GRPC_MTLS_ENABLED", "true")
+	t.Setenv("ARCANA_GRPC_CERT_FILE", "/certs/tls.crt")
+	t.Setenv("ARCANA_GRPC_KEY_FILE", "/certs/tls.key")
+	t.Setenv("ARCANA_GRPC_CA_FILE", "/certs/ca.crt")
+	t.Setenv("ARCANA_GRPC_SERVER_NAME", "arcana-repository")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatalf("Load() error = %v", err)
+	}
+	g := cfg.GRPC
+	if !g.MTLSEnabled || g.CertFile != "/certs/tls.crt" || g.KeyFile != "/certs/tls.key" || g.CAFile != "/certs/ca.crt" || g.ServerName != "arcana-repository" {
+		t.Fatalf("env not applied: %+v", g)
+	}
+}
