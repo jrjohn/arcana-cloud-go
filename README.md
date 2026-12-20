@@ -99,7 +99,7 @@ network.
 | **Security** | bcrypt password hashing |
 | **Security** | CORS middleware |
 | **Security** | Request validation via Gin binding tags |
-| **Security** | Rate limiting: per-client-IP token bucket on `/api/v1`, 429 + `Retry-After` over quota (`ARCANA_RESILIENCE_RATE_LIMIT_*`) |
+| **Security** | Rate limiting: per-client-IP token bucket on `/api/v1`, 429 + `Retry-After` over quota; idle client buckets are evicted after `idle_ttl` (default 10m) (`ARCANA_RESILIENCE_RATE_LIMIT_*`) |
 | **Plugins** | Plugin registry REST API (install / enable / disable / uninstall, admin only) |
 | **Plugins** | Go native `.so` plugin loading — Experimental: plugins are loaded at boot when `plugin.auto_load` is set, but never started and their extension points (routes, middleware, events) are not mounted; hot-reload is not implemented |
 | **Jobs** | Background workers, Redis-backed queues, distributed locking, scheduling |

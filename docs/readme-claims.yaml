@@ -73,11 +73,13 @@ claims:
   - id: rate-limiting
     readme: "Rate limiting: per-client-IP token bucket"
     wired:
-      - symbol: RateLimit
+      - symbol: NewRateLimiter
         from: internal/di/server.go
     tests:
       - internal/middleware/ratelimit_test.go
       - TestRateLimit_Returns429OverQuotaPerClientIP
+      - TestRateLimit_SweepEvictsIdleKeepsActive
+      - TestRateLimiter_SweeperStopsWithLifecycle
       - TestAPIGroup_RateLimited
       - TestAPIGroup_RateLimitDisabled
   - id: plugin-registry

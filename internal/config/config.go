@@ -74,6 +74,8 @@ type RateLimitConfig struct {
 	Rate    int           `mapstructure:"rate"`
 	Period  time.Duration `mapstructure:"period"`
 	Burst   int           `mapstructure:"burst"`
+	// IdleTTL evicts a client IP's bucket after this long without requests.
+	IdleTTL time.Duration `mapstructure:"idle_ttl"`
 }
 
 // CircuitBreakerConfig guards outbound inter-layer gRPC calls.
@@ -291,6 +293,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("resilience.rate_limit.rate", 100)
 	v.SetDefault("resilience.rate_limit.period", time.Second)
 	v.SetDefault("resilience.rate_limit.burst", 200)
+	v.SetDefault("resilience.rate_limit.idle_ttl", 10*time.Minute)
 	v.SetDefault("resilience.circuit_breaker.enabled", true)
 	v.SetDefault("resilience.circuit_breaker.failure_threshold", 5)
 	v.SetDefault("resilience.circuit_breaker.success_threshold", 2)

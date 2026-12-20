@@ -19,6 +19,7 @@ import (
 
 // HTTPServerModule provides HTTP server dependencies
 var HTTPServerModule = fx.Module("http_server",
+	fx.Provide(provideRateLimiter),
 	fx.Provide(provideGinEngine),
 	fx.Provide(provideHTTPServer),
 	fx.Invoke(registerHealthRoutes),
@@ -68,14 +69,26 @@ func provideGinEngine(d EngineDeps) *gin.Engine {
 	return router
 }
 
-// apiMiddleware is applied to every /api/v1 route (not to probes or /metrics).
-func apiMiddleware(rl *config.RateLimitConfig) []gin.HandlerFunc {
+// provideRateLimiter returns nil when rate limiting is disabled. Its idle-IP
+// sweeper runs for the lifetime of the fx app.
+func provideRateLimiter(lc fx.Lifecycle, rcfg *config.ResilienceConfig) *middleware.RateLimiter {
+	rl := rcfg.RateLimit
 	if !rl.Enabled {
 		return nil
 	}
-	return []gin.HandlerFunc{middleware.RateLimit(middleware.RateLimitConfig{
-		Rate: rl.Rate, Period: rl.Period, Burst: rl.Burst,
-	})}
+	limiter := middleware.NewRateLimiter(middleware.RateLimitConfig{
+		Rate: rl.Rate, Period: rl.Period, Burst: rl.Burst, IdleTTL: rl.IdleTTL,
+	})
+	lc.Append(fx.StartStopHook(limiter.Start, limiter.Stop))
+	return limiter
+}
+
+// apiMiddleware is applied to every /api/v1 route (not to probes or /metrics).
+func apiMiddleware(rl *middleware.RateLimiter) []gin.HandlerFunc {
+	if rl == nil {
+		return nil
+	}
+	return []gin.HandlerFunc{rl.Handler()}
 }
 
 func provideHTTPServer(cfg *config.ServerConfig, router *gin.Engine) *http.Server {
@@ -116,16 +129,16 @@ type Controllers struct {
 }
 
 // newAPIGroup returns the /api/v1 group with the API-only middleware.
-func newAPIGroup(router *gin.Engine, rcfg *config.ResilienceConfig) *gin.RouterGroup {
-	return router.Group("/api/v1", apiMiddleware(&rcfg.RateLimit)...)
+func newAPIGroup(router *gin.Engine, rl *middleware.RateLimiter) *gin.RouterGroup {
+	return router.Group("/api/v1", apiMiddleware(rl)...)
 }
 
-func registerHTTPRoutes(router *gin.Engine, rcfg *config.ResilienceConfig, controllers Controllers) {
+func registerHTTPRoutes(router *gin.Engine, rl *middleware.RateLimiter, controllers Controllers) {
 	// Generated OpenAPI document (unauthenticated, JSON only)
 	controllers.APIDoc.RegisterRoutes(router)
 
 	// API routes
-	api := newAPIGroup(router, rcfg)
+	api := newAPIGroup(router, rl)
 
 	controllers.Auth.RegisterRoutes(api)
 	controllers.User.RegisterRoutes(api)

@@ -4,6 +4,7 @@ import (
 	"context"
 	"net/http"
 	"net/http/httptest"
+	"runtime"
 	"strings"
 	"testing"
 	"time"
@@ -12,6 +13,7 @@ import (
 	"go.opentelemetry.io/otel"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
 	"go.opentelemetry.io/otel/sdk/trace/tracetest"
+	"go.uber.org/fx/fxtest"
 	"go.uber.org/zap"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
@@ -124,17 +126,20 @@ func TestTracing_RequestProducesSpan(t *testing.T) {
 	}
 }
 
-func rateLimitedAPI(rl config.RateLimitConfig) *gin.Engine {
+func rateLimitedAPI(t *testing.T, rl config.RateLimitConfig) *gin.Engine {
 	gin.SetMode(gin.TestMode)
 	router := gin.New()
-	api := newAPIGroup(router, &config.ResilienceConfig{RateLimit: rl})
+	lc := fxtest.NewLifecycle(t)
+	api := newAPIGroup(router, provideRateLimiter(lc, &config.ResilienceConfig{RateLimit: rl}))
+	lc.RequireStart()
+	t.Cleanup(lc.RequireStop)
 	api.GET("/ping", func(c *gin.Context) { c.Status(http.StatusOK) })
 	return router
 }
 
 // /api/v1 is rate limited with the configured quota.
 func TestAPIGroup_RateLimited(t *testing.T) {
-	router := rateLimitedAPI(config.RateLimitConfig{Enabled: true, Rate: 1, Period: time.Hour, Burst: 2})
+	router := rateLimitedAPI(t, config.RateLimitConfig{Enabled: true, Rate: 1, Period: time.Hour, Burst: 2})
 	codes := []int{get(router, "/api/v1/ping").Code, get(router, "/api/v1/ping").Code, get(router, "/api/v1/ping").Code}
 	if codes[0] != 200 || codes[1] != 200 || codes[2] != http.StatusTooManyRequests {
 		t.Fatalf("codes = %v, want [200 200 429]", codes)
@@ -143,10 +148,42 @@ func TestAPIGroup_RateLimited(t *testing.T) {
 
 // Control: rate limiting disabled → never 429.
 func TestAPIGroup_RateLimitDisabled(t *testing.T) {
-	router := rateLimitedAPI(config.RateLimitConfig{Enabled: false, Rate: 1, Period: time.Hour, Burst: 2})
+	router := rateLimitedAPI(t, config.RateLimitConfig{Enabled: false, Rate: 1, Period: time.Hour, Burst: 2})
 	for i := range 5 {
 		if c := get(router, "/api/v1/ping").Code; c != http.StatusOK {
 			t.Fatalf("request %d: %d, want 200", i+1, c)
 		}
+	}
+}
+
+// The sweeper goroutine starts and stops with the fx lifecycle.
+func TestRateLimiter_SweeperStopsWithLifecycle(t *testing.T) {
+	before := runtime.NumGoroutine()
+	lc := fxtest.NewLifecycle(t)
+	rl := provideRateLimiter(lc, &config.ResilienceConfig{RateLimit: config.RateLimitConfig{
+		Enabled: true, Rate: 1, Period: time.Second, Burst: 1, IdleTTL: time.Minute,
+	}})
+	if rl == nil {
+		t.Fatal("limiter not provided")
+	}
+	lc.RequireStart()
+	if runtime.NumGoroutine() <= before {
+		t.Fatal("sweeper goroutine not started")
+	}
+	lc.RequireStop()
+	deadline := time.Now().Add(2 * time.Second)
+	for runtime.NumGoroutine() > before {
+		if time.Now().After(deadline) {
+			t.Fatalf("goroutines %d > %d after stop: sweeper leaked", runtime.NumGoroutine(), before)
+		}
+		time.Sleep(5 * time.Millisecond)
+	}
+}
+
+// Control: disabled → no limiter, no goroutine.
+func TestRateLimiter_DisabledProvidesNil(t *testing.T) {
+	lc := fxtest.NewLifecycle(t)
+	if rl := provideRateLimiter(lc, &config.ResilienceConfig{}); rl != nil {
+		t.Fatal("limiter provided while disabled")
 	}
 }
