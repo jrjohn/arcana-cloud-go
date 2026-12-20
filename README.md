@@ -50,9 +50,47 @@ them, so they were removed (2026-12-10).
 | **Kubernetes layered + gRPC** | gRPC | `deployment/kubernetes/layered/` | CI kind cluster (`deployment/kubernetes/ci/kind-ci-grpc.yaml`) |
 
 `ARCANA_DEPLOYMENT_PROTOCOL=http` is accepted by the config loader, but there is **no HTTP
-inter-layer client**: layered mode only works over gRPC. Inter-layer gRPC is plaintext
-(mTLS code exists but is not wired — see Experimental below), so run the layers on a private
-network.
+inter-layer client**: layered mode only works over gRPC. Every inter-layer call carries the
+shared secret from `GRPC_SHARED_SECRET` (header `x-internal-auth`); the transport is plaintext
+unless you turn on mTLS (see [Inter-layer mTLS](#inter-layer-mtls)).
+
+### Inter-layer mTLS
+
+Off by default (existing deployments keep working unchanged). When on, the gRPC server of each
+layer **requires and verifies** a client certificate signed by the configured CA, and the
+inter-layer clients present their certificate and verify the server certificate against the
+same CA. It runs **alongside** the shared secret: a valid certificate without the right
+`GRPC_SHARED_SECRET` is still rejected (`Unauthenticated`).
+
+| Setting | Env var | Meaning |
+|---------|---------|---------|
+| `grpc.mtls_enabled` | `ARCANA_GRPC_MTLS_ENABLED=true` | turn mTLS on (default `false`) |
+| `grpc.cert_file` | `ARCANA_GRPC_CERT_FILE` | this layer's certificate (PEM); used as server cert and as client cert |
+| `grpc.key_file` | `ARCANA_GRPC_KEY_FILE` | its private key (PEM) |
+| `grpc.ca_file` | `ARCANA_GRPC_CA_FILE` | CA that signs every layer's certificate (PEM) |
+| `grpc.server_name` | `ARCANA_GRPC_SERVER_NAME` | name expected in the server certificate (default: the dialled host) |
+
+Set the same five variables on every layer. If mTLS is on and a file cannot be loaded, the
+layer refuses to start instead of falling back to plaintext. TLS 1.3 only.
+
+Preparing certificates (example with `openssl`; keep keys out of the repo — mount them from a
+Kubernetes Secret / Docker secret):
+
+```bash
+# 1. private CA
+openssl req -x509 -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes -days 365 \
+  -subj "/CN=arcana-internal-ca" -keyout ca.key -out ca.crt
+# 2. one cert per layer; it is used for both serverAuth and clientAuth, and its SAN must
+#    contain the host name the other layers dial (or set ARCANA_GRPC_SERVER_NAME)
+openssl req -newkey ec -pkeyopt ec_paramgen_curve:P-256 -nodes \
+  -subj "/CN=arcana-repository" -keyout tls.key -out tls.csr
+openssl x509 -req -in tls.csr -CA ca.crt -CAkey ca.key -CAcreateserial -days 365 -out tls.crt \
+  -extfile <(printf "subjectAltName=DNS:arcana-repository,DNS:arcana-service\nextendedKeyUsage=serverAuth,clientAuth")
+```
+
+Behaviour is covered by `internal/di/grpc_mtls_test.go` (valid cert connects; no cert, a cert
+from another CA, and an untrusted server cert are all rejected; the shared secret is still
+enforced).
 
 ### Layered Architecture
 
@@ -109,7 +147,7 @@ network.
 | **Observability** | Prometheus metrics at `/metrics` (`http_requests_total`, `http_request_duration_seconds` per route) |
 | **Observability** | OpenTelemetry tracing: HTTP server spans + inter-layer gRPC client/server spans with context propagation; off by default (`ARCANA_OBSERVABILITY_TRACING_ENABLED=true`, OTLP exporter) |
 | **Resilience** | Circuit breaker + retry on inter-layer gRPC clients: transient codes (Unavailable, DeadlineExceeded, ResourceExhausted, Aborted) are retried with backoff and trip the breaker; business errors do neither (`ARCANA_RESILIENCE_CIRCUIT_BREAKER_*`, `ARCANA_RESILIENCE_RETRY_*`) |
-| **Experimental** | mTLS (`internal/security/tls/`) — Experimental: code + no callers; inter-layer gRPC is plaintext |
+| **Security** | Inter-layer gRPC mTLS (`internal/security/tls/`): server requires and verifies client certs, clients verify the server; off by default (`ARCANA_GRPC_MTLS_ENABLED=true`), alongside the shared secret |
 
 ## Database DAO Layer
 

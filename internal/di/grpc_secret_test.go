@@ -29,10 +29,10 @@ func TestInterLayerClients_RefuseWithoutSecret(t *testing.T) {
 	t.Setenv(interlayer.SecretEnv, "")
 	cfgs := &GRPCClientConfigs{RepositoryHost: "localhost", RepositoryPort: 1, ServiceHost: "localhost", ServicePort: 2}
 	deploy := &config.DeploymentConfig{Protocol: config.ProtocolGRPC, Layer: config.LayerController}
-	if _, err := provideRepositoryGRPCClient(cfgs, deploy, nil, zap.NewNop()); !errors.Is(err, interlayer.ErrSecretMissing) {
+	if _, err := provideRepositoryGRPCClient(cfgs, &config.GRPCConfig{}, deploy, nil, zap.NewNop()); !errors.Is(err, interlayer.ErrSecretMissing) {
 		t.Fatalf("repository client: %v", err)
 	}
-	if _, err := provideServiceGRPCClient(cfgs, deploy, nil, zap.NewNop()); !errors.Is(err, interlayer.ErrSecretMissing) {
+	if _, err := provideServiceGRPCClient(cfgs, &config.GRPCConfig{}, deploy, nil, zap.NewNop()); !errors.Is(err, interlayer.ErrSecretMissing) {
 		t.Fatalf("service client: %v", err)
 	}
 }

@@ -136,9 +136,18 @@ claims:
       - TestRequestID
       - TestGetRequestID
   - id: mtls
-    readme: "mTLS (`internal/security/tls/`) — Experimental"
-    status: experimental
-    tests: []
+    readme: "Inter-layer gRPC mTLS (`internal/security/tls/`)"
+    wired:
+      - symbol: NewMTLSProvider
+        from: internal/controller/grpc/server.go
+      - symbol: NewMTLSProvider
+        from: internal/di/grpc_layered.go
+    tests:
+      - internal/di/grpc_mtls_test.go
+      - TestInterLayerMTLS_ValidClientCertConnects
+      - TestInterLayerMTLS_NoClientCertRejected
+      - TestInterLayerMTLS_ClientCertFromOtherCARejected
+      - TestInterLayerMTLS_UntrustedServerRejectedByClient
   - id: prometheus-metrics
     readme: "Prometheus metrics at `/metrics`"
     wired:
