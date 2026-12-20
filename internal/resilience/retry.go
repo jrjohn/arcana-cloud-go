@@ -9,21 +9,23 @@ import (
 
 // RetryConfig holds retry configuration
 type RetryConfig struct {
-	MaxAttempts       int           `mapstructure:"max_attempts"`
-	InitialInterval   time.Duration `mapstructure:"initial_interval"`
-	MaxInterval       time.Duration `mapstructure:"max_interval"`
-	Multiplier        float64       `mapstructure:"multiplier"`
-	RandomizationFactor float64     `mapstructure:"randomization_factor"`
-	RetryableErrors   []error       `mapstructure:"-"`
+	MaxAttempts         int           `mapstructure:"max_attempts"`
+	InitialInterval     time.Duration `mapstructure:"initial_interval"`
+	MaxInterval         time.Duration `mapstructure:"max_interval"`
+	Multiplier          float64       `mapstructure:"multiplier"`
+	RandomizationFactor float64       `mapstructure:"randomization_factor"`
+	RetryableErrors     []error       `mapstructure:"-"`
+	// ShouldRetry, when set, decides retryability and takes precedence over RetryableErrors.
+	ShouldRetry func(error) bool `mapstructure:"-"`
 }
 
 // DefaultRetryConfig returns default retry configuration
 func DefaultRetryConfig() *RetryConfig {
 	return &RetryConfig{
-		MaxAttempts:       3,
-		InitialInterval:   100 * time.Millisecond,
-		MaxInterval:       10 * time.Second,
-		Multiplier:        2.0,
+		MaxAttempts:         3,
+		InitialInterval:     100 * time.Millisecond,
+		MaxInterval:         10 * time.Second,
+		Multiplier:          2.0,
 		RandomizationFactor: 0.5,
 	}
 }
@@ -39,6 +41,13 @@ func isRetryableError(err error, retryableErrors []error) bool {
 		}
 	}
 	return false
+}
+
+func (c *RetryConfig) retryable(err error) bool {
+	if c.ShouldRetry != nil {
+		return c.ShouldRetry(err)
+	}
+	return isRetryableError(err, c.RetryableErrors)
 }
 
 // nextBackoffInterval advances the exponential backoff interval and returns the sleep duration
@@ -68,7 +77,7 @@ func Retry(ctx context.Context, config *RetryConfig, fn func(context.Context) er
 			return nil
 		}
 
-		if !isRetryableError(lastErr, config.RetryableErrors) {
+		if !config.retryable(lastErr) {
 			return lastErr
 		}
 

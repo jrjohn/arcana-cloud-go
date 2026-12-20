@@ -14,6 +14,7 @@ import (
 	httpctrl "github.com/jrjohn/arcana-cloud-go/internal/controller/http"
 	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
 	"github.com/jrjohn/arcana-cloud-go/internal/middleware"
+	"github.com/jrjohn/arcana-cloud-go/internal/observability"
 )
 
 // HTTPServerModule provides HTTP server dependencies
@@ -31,7 +32,20 @@ var GRPCServerModule = fx.Module("grpc_server",
 	fx.Invoke(startGRPCServer),
 )
 
-func provideGinEngine(cfg *config.AppConfig, logger *zap.Logger) *gin.Engine {
+// EngineDeps is what the HTTP engine is assembled from.
+type EngineDeps struct {
+	fx.In
+
+	App        *config.AppConfig
+	Resilience *config.ResilienceConfig
+	Obs        *config.ObservabilityConfig
+	Metrics    *observability.MetricsProvider
+	Tracing    *observability.TracingProvider
+	Logger     *zap.Logger
+}
+
+func provideGinEngine(d EngineDeps) *gin.Engine {
+	cfg, logger := d.App, d.Logger
 	if !cfg.Debug {
 		gin.SetMode(gin.ReleaseMode)
 	}
@@ -43,8 +57,25 @@ func provideGinEngine(cfg *config.AppConfig, logger *zap.Logger) *gin.Engine {
 	router.Use(middleware.RequestID())
 	router.Use(middleware.Logger(logger))
 	router.Use(middleware.CORS(middleware.DefaultCORSConfig()))
+	// d.Tracing is injected so the global tracer provider exists before
+	// the middleware is built; with tracing disabled it is a no-op tracer.
+	router.Use(observability.TracingMiddleware(cfg.Name))
+	if d.Obs.MetricsEnabled {
+		router.Use(observability.MetricsMiddleware(d.Metrics))
+		router.GET(d.Obs.MetricsPath, gin.WrapH(d.Metrics.Handler()))
+	}
 
 	return router
+}
+
+// apiMiddleware is applied to every /api/v1 route (not to probes or /metrics).
+func apiMiddleware(rl *config.RateLimitConfig) []gin.HandlerFunc {
+	if !rl.Enabled {
+		return nil
+	}
+	return []gin.HandlerFunc{middleware.RateLimit(middleware.RateLimitConfig{
+		Rate: rl.Rate, Period: rl.Period, Burst: rl.Burst,
+	})}
 }
 
 func provideHTTPServer(cfg *config.ServerConfig, router *gin.Engine) *http.Server {
@@ -57,7 +88,7 @@ func provideHTTPServer(cfg *config.ServerConfig, router *gin.Engine) *http.Serve
 	}
 }
 
-func provideGRPCServer(cfg *config.GRPCConfig, deployCfg *config.DeploymentConfig, logger *zap.Logger) (*grpcctrl.Server, error) {
+func provideGRPCServer(cfg *config.GRPCConfig, deployCfg *config.DeploymentConfig, app *config.AppConfig, _ *observability.TracingProvider, logger *zap.Logger) (*grpcctrl.Server, error) {
 	// The gRPC port only carries inter-layer traffic. When gRPC is in use the
 	// shared secret is mandatory: refuse to start without it.
 	if deployCfg.IsGRPC() {
@@ -69,7 +100,7 @@ func provideGRPCServer(cfg *config.GRPCConfig, deployCfg *config.DeploymentConfi
 		serverCfg.SharedSecret = secret
 		cfg = &serverCfg
 	}
-	return grpcctrl.NewServer(cfg, logger)
+	return grpcctrl.NewServer(cfg, logger, observability.UnaryServerInterceptor(app.Name))
 }
 
 // Controllers is a struct that holds all HTTP controllers for fx to inject
@@ -84,12 +115,17 @@ type Controllers struct {
 	APIDoc *httpctrl.OpenAPIController
 }
 
-func registerHTTPRoutes(router *gin.Engine, controllers Controllers) {
+// newAPIGroup returns the /api/v1 group with the API-only middleware.
+func newAPIGroup(router *gin.Engine, rcfg *config.ResilienceConfig) *gin.RouterGroup {
+	return router.Group("/api/v1", apiMiddleware(&rcfg.RateLimit)...)
+}
+
+func registerHTTPRoutes(router *gin.Engine, rcfg *config.ResilienceConfig, controllers Controllers) {
 	// Generated OpenAPI document (unauthenticated, JSON only)
 	controllers.APIDoc.RegisterRoutes(router)
 
 	// API routes
-	api := router.Group("/api/v1")
+	api := newAPIGroup(router, rcfg)
 
 	controllers.Auth.RegisterRoutes(api)
 	controllers.User.RegisterRoutes(api)

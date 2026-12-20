@@ -11,6 +11,7 @@ import (
 
 	"github.com/jrjohn/arcana-cloud-go/api/proto/pb"
 	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
+	"github.com/jrjohn/arcana-cloud-go/internal/resilience"
 )
 
 // GRPCClientConfig holds configuration for gRPC client connections
@@ -23,6 +24,11 @@ type GRPCClientConfig struct {
 	InsecureEnabled bool
 	// SharedSecret, when set, is attached to every call as inter-layer credentials.
 	SharedSecret string
+	// CircuitBreaker and Retry, when non-nil, guard every unary call.
+	CircuitBreaker *resilience.CircuitBreaker
+	Retry          *resilience.RetryConfig
+	// UnaryInterceptors run outermost (e.g. tracing), before resilience.
+	UnaryInterceptors []grpc.UnaryClientInterceptor
 }
 
 // DefaultClientConfig returns default gRPC client configuration
@@ -59,6 +65,13 @@ func NewGRPCClient(config *GRPCClientConfig, logger *zap.Logger) (*GRPCClient, e
 	opts = append(opts,
 		grpc.WithDefaultCallOptions(grpc.WaitForReady(true)),
 	)
+	unary := append([]grpc.UnaryClientInterceptor{}, config.UnaryInterceptors...)
+	if config.CircuitBreaker != nil || config.Retry != nil {
+		unary = append(unary, ResilienceUnaryClientInterceptor(config.CircuitBreaker, config.Retry))
+	}
+	if len(unary) > 0 {
+		opts = append(opts, grpc.WithChainUnaryInterceptor(unary...))
+	}
 	if config.SharedSecret != "" {
 		opts = append(opts,
 			grpc.WithChainUnaryInterceptor(interlayer.UnaryClientInterceptor(config.SharedSecret)),

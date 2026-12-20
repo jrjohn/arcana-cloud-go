@@ -22,8 +22,9 @@ type Server struct {
 	config   *config.GRPCConfig
 }
 
-// NewServer creates a new gRPC server
-func NewServer(cfg *config.GRPCConfig, logger *zap.Logger) (*Server, error) {
+// NewServer creates a new gRPC server. extra interceptors (e.g. tracing) run
+// first, before recovery/auth/logging.
+func NewServer(cfg *config.GRPCConfig, logger *zap.Logger, extra ...grpc.UnaryServerInterceptor) (*Server, error) {
 	var opts []grpc.ServerOption
 
 	// Add TLS if enabled
@@ -39,11 +40,11 @@ func NewServer(cfg *config.GRPCConfig, logger *zap.Logger) (*Server, error) {
 	// Every RPC on this port is inter-layer traffic and must carry the
 	// shared secret. An empty/short secret rejects all calls.
 	opts = append(opts,
-		grpc.ChainUnaryInterceptor(
+		grpc.ChainUnaryInterceptor(append(extra,
 			RecoveryInterceptor(logger),
 			interlayer.UnaryServerInterceptor(cfg.SharedSecret),
 			LoggingInterceptor(logger),
-		),
+		)...),
 		grpc.ChainStreamInterceptor(
 			interlayer.StreamServerInterceptor(cfg.SharedSecret),
 		),
