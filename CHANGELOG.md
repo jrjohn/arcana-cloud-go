@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.4.3](https://github.com/jrjohn/arcana-cloud-go/compare/v1.4.2...v1.4.3) (2026-12-23)
+
+
+### Bug Fixes
+
+* **ci:** push build-N tag to registry before long test/scan window ([#158](https://github.com/jrjohn/arcana-cloud-go/issues/158)) ([8e15400](https://github.com/jrjohn/arcana-cloud-go/commit/8e154008488d24c8272accc17e7a8dece33cbb4e))
+
 ## [1.4.2](https://github.com/jrjohn/arcana-cloud-go/compare/v1.4.1...v1.4.2) (2026-12-22)
 
 
