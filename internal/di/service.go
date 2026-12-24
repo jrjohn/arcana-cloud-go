@@ -28,8 +28,10 @@ func provideAuthService(
 	refreshTokenRepo repository.RefreshTokenRepository,
 	jwtProvider *security.JWTProvider,
 	passwordHasher *security.PasswordHasher,
+	events service.EventPublisher,
 ) service.AuthService {
-	return serviceimpl.NewAuthService(userRepo, refreshTokenRepo, jwtProvider, passwordHasher)
+	auth := serviceimpl.NewAuthService(userRepo, refreshTokenRepo, jwtProvider, passwordHasher)
+	return serviceimpl.NewEventingAuthService(auth, events)
 }
 
 func provideUserService(

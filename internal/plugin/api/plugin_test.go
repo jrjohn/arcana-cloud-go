@@ -437,3 +437,13 @@ func BenchmarkEvent_Creation(b *testing.B) {
 		}
 	}
 }
+
+func TestCallerFromContext(t *testing.T) {
+	if _, ok := CallerFromContext(context.Background()); ok {
+		t.Error("caller found in an empty context")
+	}
+	want := Caller{UserID: 1, Username: "ada", Role: "USER"}
+	if got, ok := CallerFromContext(WithCaller(context.Background(), want)); !ok || got != want {
+		t.Errorf("got %+v, %v", got, ok)
+	}
+}

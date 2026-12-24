@@ -187,10 +187,19 @@ type DeploymentConfig struct {
 
 // PluginConfig holds plugin system settings
 type PluginConfig struct {
+	// Enabled false keeps native plugins from loading whatever AutoLoad says.
 	Enabled          bool   `mapstructure:"enabled"`
 	PluginsDirectory string `mapstructure:"plugins_directory"`
-	AutoLoad         bool   `mapstructure:"auto_load"`
-	HotReload        bool   `mapstructure:"hot_reload"`
+	// AutoLoad runs the native .so plugins found in PluginsDirectory at startup.
+	// They run in the server process without a sandbox. Off by default.
+	AutoLoad bool `mapstructure:"auto_load"`
+	// AllowedSHA256 lists the hex SHA-256 digests of the .so files that may be
+	// loaded (env: comma separated). Nothing loads while it is empty.
+	AllowedSHA256 []string `mapstructure:"allowed_sha256"`
+	// CallTimeout bounds each lifecycle call (load, init, start, stop).
+	CallTimeout time.Duration `mapstructure:"call_timeout"`
+	// HotReload is not implemented: Go cannot unload a plugin.
+	HotReload bool `mapstructure:"hot_reload"`
 }
 
 // SSRConfig holds server-side rendering settings
@@ -298,8 +307,10 @@ func setDefaults(v *viper.Viper) {
 	// Plugin defaults
 	v.SetDefault("plugin.enabled", true)
 	v.SetDefault("plugin.plugins_directory", "./plugins")
-	v.SetDefault("plugin.auto_load", true)
-	v.SetDefault("plugin.hot_reload", true)
+	v.SetDefault("plugin.auto_load", false)
+	v.SetDefault("plugin.allowed_sha256", []string{})
+	v.SetDefault("plugin.call_timeout", 5*time.Second)
+	v.SetDefault("plugin.hot_reload", false)
 
 	// Resilience defaults (env: ARCANA_RESILIENCE_RATE_LIMIT_ENABLED, ...)
 	v.SetDefault("resilience.rate_limit.enabled", true)

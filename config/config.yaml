@@ -51,8 +51,12 @@ deployment:
 plugin:
   enabled: true
   plugins_directory: ./plugins
-  auto_load: true
-  hot_reload: true
+  # Native .so plugins run in the server process without a sandbox (README "Native plugins").
+  auto_load: false
+  # hex SHA-256 digests of the .so files that may be loaded; empty = none
+  allowed_sha256: []
+  call_timeout: 5s
+  hot_reload: false # not implemented
 
 ssr:
   enabled: true

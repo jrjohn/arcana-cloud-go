@@ -93,7 +93,24 @@ claims:
       - TestPluginService_Enable_FromDisabled
       - TestPluginService_Uninstall_NotFound
   - id: go-native-plugins
-    readme: "Go native `.so` plugin loading — Experimental"
+    readme: "Go native `.so` plugins: started at boot with their routes, middleware and event listeners mounted, stopped on graceful shutdown"
+    wired:
+      - symbol: PluginModule
+        from: internal/di/app.go
+      - symbol: PluginRuntime
+        from: internal/di/server.go
+      - symbol: Mounter
+        from: internal/di/server.go
+      - symbol: NewEventingAuthService
+        from: internal/di/service.go
+    tests:
+      - internal/di/plugin_test.go
+      - TestNativePlugin_RunsInServer
+      - TestNativePlugin_NotRunUnlessPermitted
+      - TestBoot_OneBrokenPluginDoesNotAffectOthers
+      - TestPrepare_Rejects
+  - id: plugin-hot-reload
+    readme: "Plugin hot reload — Experimental"
     status: experimental
     tests: []
   - id: jobs

@@ -32,7 +32,8 @@ type Plugin interface {
 	// Info returns the plugin metadata
 	Info() PluginInfo
 
-	// Init initializes the plugin
+	// Init initializes the plugin. The contexts passed to Init, Start and Stop
+	// end when the call returns: do not keep them for background work.
 	Init(ctx context.Context, config map[string]any) error
 
 	// Start starts the plugin
@@ -56,19 +57,46 @@ type HealthStatus struct {
 type RESTEndpointPlugin interface {
 	Plugin
 
-	// Routes returns the HTTP routes provided by this plugin
+	// Routes returns the HTTP routes provided by this plugin. They are mounted
+	// once, at server startup, under /api/v1/ext/<plugin key>, and always
+	// require a valid access token.
 	Routes() []Route
 }
 
 // Route represents an HTTP route
 type Route struct {
-	Method      string
-	Path        string
+	Method string
+	// Path is relative to the plugin's prefix, e.g. "/greet/:name". The handler
+	// reads parameters with http.Request.PathValue("name").
+	Path string
+	// AdminOnly restricts the route to users with the ADMIN role.
+	AdminOnly   bool
 	Handler     http.HandlerFunc
 	Middlewares []func(http.Handler) http.Handler
 }
 
-// ServicePlugin extends Plugin with service capabilities
+// Caller is the authenticated user of a request to a plugin route.
+type Caller struct {
+	UserID   uint
+	Username string
+	Role     string
+}
+
+type callerKey struct{}
+
+// WithCaller returns a context carrying the caller; the server calls it.
+func WithCaller(ctx context.Context, caller Caller) context.Context {
+	return context.WithValue(ctx, callerKey{}, caller)
+}
+
+// CallerFromContext returns the authenticated user inside a route handler.
+func CallerFromContext(ctx context.Context) (Caller, bool) {
+	caller, ok := ctx.Value(callerKey{}).(Caller)
+	return caller, ok
+}
+
+// ServicePlugin extends Plugin with service capabilities.
+// Not supported by the server yet: Services is never called.
 type ServicePlugin interface {
 	Plugin
 
@@ -80,10 +108,12 @@ type ServicePlugin interface {
 type EventListenerPlugin interface {
 	Plugin
 
-	// Events returns the events this plugin listens to
+	// Events returns the event types this plugin listens to; "*" means all.
+	// The server publishes "user.registered" and "user.logged_in", both with
+	// the payload fields user_id and username.
 	Events() []string
 
-	// HandleEvent handles an event
+	// HandleEvent handles an event. Events arrive one at a time, in order.
 	HandleEvent(ctx context.Context, event Event) error
 }
 
@@ -93,7 +123,8 @@ type Event struct {
 	Payload map[string]any `json:"payload"`
 }
 
-// ScheduledJobPlugin extends Plugin with scheduled job capabilities
+// ScheduledJobPlugin extends Plugin with scheduled job capabilities.
+// Not supported by the server yet: Jobs is never called.
 type ScheduledJobPlugin interface {
 	Plugin
 
@@ -112,14 +143,18 @@ type Job struct {
 type MiddlewarePlugin interface {
 	Plugin
 
-	// Middleware returns the HTTP middleware
+	// Middleware returns the HTTP middleware. It runs in front of every
+	// /api/v1 route (not probes or metrics), before authentication, and must
+	// call next on the request goroutine with a context derived from the
+	// request's own.
 	Middleware() func(http.Handler) http.Handler
 
 	// Priority returns the middleware priority (lower = earlier)
 	Priority() int
 }
 
-// SSRViewPlugin extends Plugin with SSR view capabilities
+// SSRViewPlugin extends Plugin with SSR view capabilities.
+// Not supported by the server yet: Components is never called.
 type SSRViewPlugin interface {
 	Plugin
 

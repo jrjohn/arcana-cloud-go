@@ -174,3 +174,20 @@ func TestDefaultSchedulerConfig(t *testing.T) {
 		t.Error("DefaultSchedulerConfig should have Enabled=true")
 	}
 }
+
+// Native plugins run unsandboxed, so nothing about them may default to on.
+func TestLoad_PluginDefaultsAndEnvironment(t *testing.T) {
+	t.Setenv("ARCANA_JWT_SECRET", "x")
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if cfg.Plugin.AutoLoad || cfg.Plugin.HotReload || len(cfg.Plugin.AllowedSHA256) != 0 {
+		t.Errorf("defaults %+v; want auto_load and hot_reload off, no digests", cfg.Plugin)
+	}
+
+	t.Setenv("ARCANA_PLUGIN_ALLOWED_SHA256", "aa,bb")
+	if cfg, err = Load(); err != nil || len(cfg.Plugin.AllowedSHA256) != 2 {
+		t.Errorf("digests from the environment: %v, %v", cfg.Plugin.AllowedSHA256, err)
+	}
+}

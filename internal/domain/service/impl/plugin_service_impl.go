@@ -9,6 +9,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"regexp"
 	"strings"
 	"time"
 
@@ -20,6 +21,10 @@ import (
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/request"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/response"
 )
+
+// unsafeKeyChars is everything that may not appear in a plugin key: the key is
+// used as a file name in the plugins directory.
+var unsafeKeyChars = regexp.MustCompile(`[^a-z0-9_-]+`)
 
 // pluginService implements service.PluginService
 type pluginService struct {
@@ -299,7 +304,7 @@ func (s *pluginService) GetHealth(ctx context.Context) (*response.PluginHealthRe
 
 func (s *pluginService) generatePluginKey(name string) string {
 	// Generate a key from name + UUID suffix
-	sanitized := strings.ToLower(strings.ReplaceAll(name, " ", "-"))
+	sanitized := unsafeKeyChars.ReplaceAllString(strings.ToLower(name), "-")
 	suffix := uuid.New().String()[:8]
 	return fmt.Sprintf("%s-%s", sanitized, suffix)
 }
