@@ -52,19 +52,14 @@ func (c *AuthController) RegisterRoutes(router *gin.RouterGroup) {
 // @Router /api/v1/auth/register [post]
 func (c *AuthController) Register(ctx *gin.Context) {
 	var req request.RegisterRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, response.NewErrorWithDetails[any](msgValidationFailed, err.Error()))
+	if !bindJSON(ctx, &req) {
 		return
 	}
 
 	authResp, err := c.authService.Register(ctx.Request.Context(), &req)
 	if err != nil {
-		switch err {
-		case service.ErrUserAlreadyExists:
-			ctx.JSON(http.StatusConflict, response.NewError[any]("user already exists"))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any]("registration failed"))
-		}
+		respondError(ctx, err, "registration failed",
+			errorReply{service.ErrUserAlreadyExists, http.StatusConflict, "user already exists"})
 		return
 	}
 
@@ -83,21 +78,15 @@ func (c *AuthController) Register(ctx *gin.Context) {
 // @Router /api/v1/auth/login [post]
 func (c *AuthController) Login(ctx *gin.Context) {
 	var req request.LoginRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, response.NewErrorWithDetails[any](msgValidationFailed, err.Error()))
+	if !bindJSON(ctx, &req) {
 		return
 	}
 
 	authResp, err := c.authService.Login(ctx.Request.Context(), &req)
 	if err != nil {
-		switch err {
-		case service.ErrInvalidCredentials:
-			ctx.JSON(http.StatusUnauthorized, response.NewError[any]("invalid credentials"))
-		case service.ErrUserInactive:
-			ctx.JSON(http.StatusUnauthorized, response.NewError[any]("account is inactive"))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any]("login failed"))
-		}
+		respondError(ctx, err, "login failed",
+			errorReply{service.ErrInvalidCredentials, http.StatusUnauthorized, "invalid credentials"},
+			errorReply{service.ErrUserInactive, http.StatusUnauthorized, "account is inactive"})
 		return
 	}
 
@@ -116,19 +105,14 @@ func (c *AuthController) Login(ctx *gin.Context) {
 // @Router /api/v1/auth/refresh [post]
 func (c *AuthController) RefreshToken(ctx *gin.Context) {
 	var req request.RefreshTokenRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, response.NewErrorWithDetails[any](msgValidationFailed, err.Error()))
+	if !bindJSON(ctx, &req) {
 		return
 	}
 
 	authResp, err := c.authService.RefreshToken(ctx.Request.Context(), &req)
 	if err != nil {
-		switch err {
-		case service.ErrInvalidToken:
-			ctx.JSON(http.StatusUnauthorized, response.NewError[any]("invalid or expired refresh token"))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any]("token refresh failed"))
-		}
+		respondError(ctx, err, "token refresh failed",
+			errorReply{service.ErrInvalidToken, http.StatusUnauthorized, "invalid or expired refresh token"})
 		return
 	}
 
