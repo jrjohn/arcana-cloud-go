@@ -149,12 +149,19 @@ type RepositoryLayerGRPCServices struct {
 	Logger   *zap.Logger
 }
 
+// servesRepositoryGRPC reports whether this process offers the repository-layer gRPC services.
+// A single process that runs every layer offers the service-layer ones instead: both register
+// arcana.cloud.UserService, and nothing outside the process needs its repository.
+func servesRepositoryGRPC(cfg *config.DeploymentConfig) bool {
+	return cfg.IsGRPC() && cfg.IsRepositoryLayer() && !cfg.IsServiceLayer()
+}
+
 func registerRepositoryLayerGRPCServices(
 	server *grpcctrl.Server,
 	params RepositoryLayerGRPCServices,
 	deployConfig *config.DeploymentConfig,
 ) {
-	if !deployConfig.IsRepositoryLayer() || !deployConfig.IsGRPC() {
+	if !servesRepositoryGRPC(deployConfig) {
 		return
 	}
 
@@ -204,7 +211,7 @@ func startRepositoryLayerGRPCServer(
 	cfg *config.DeploymentConfig,
 	logger *zap.Logger,
 ) {
-	if !cfg.IsRepositoryLayer() || !cfg.IsGRPC() {
+	if !servesRepositoryGRPC(cfg) {
 		return
 	}
 

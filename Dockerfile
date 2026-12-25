@@ -2,7 +2,9 @@
 FROM golang:1.27-alpine AS builder
 
 # Install dependencies
-RUN apk add --no-cache git ca-certificates tzdata
+RUN apk add --no-cache git ca-certificates tzdata protobuf
+RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 && \
+    go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
 
 # Set working directory
 WORKDIR /app
@@ -15,6 +17,12 @@ RUN go mod download
 
 # Copy source code
 COPY . .
+
+# Generate the gRPC code (api/proto/pb is not in git)
+RUN mkdir -p api/proto/pb && \
+    protoc --go_out=api/proto/pb --go_opt=paths=source_relative \
+           --go-grpc_out=api/proto/pb --go-grpc_opt=paths=source_relative \
+           -I api/proto api/proto/*.proto
 
 # Build the application
 RUN CGO_ENABLED=0 GOOS=linux GOARCH=amd64 go build \

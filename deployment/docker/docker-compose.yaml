@@ -53,7 +53,7 @@ services:
       ARCANA_DATABASE_PASSWORD: ${MYSQL_PASSWORD:-arcanapassword}
       ARCANA_REDIS_HOST: redis
       ARCANA_REDIS_PORT: 6379
-      JWT_SECRET: ${JWT_SECRET:-change-this-in-production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (>=32 chars)}
       ARCANA_DEPLOYMENT_MODE: monolithic
       ARCANA_DEPLOYMENT_PROTOCOL: grpc
       # Inter-layer gRPC secret (required, no default). gRPC stays on the

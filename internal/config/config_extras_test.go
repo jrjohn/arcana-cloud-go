@@ -177,7 +177,7 @@ func TestDefaultSchedulerConfig(t *testing.T) {
 
 // Native plugins run unsandboxed, so nothing about them may default to on.
 func TestLoad_PluginDefaultsAndEnvironment(t *testing.T) {
-	t.Setenv("ARCANA_JWT_SECRET", "x")
+	t.Setenv("ARCANA_JWT_SECRET", testJWTSecret)
 	cfg, err := Load()
 	if err != nil {
 		t.Fatal(err)

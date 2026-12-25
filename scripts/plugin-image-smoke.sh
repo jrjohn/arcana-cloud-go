@@ -64,7 +64,7 @@ create_server() { # <name> <image>
         -e JWT_SECRET="$SECRET" -e GRPC_SHARED_SECRET="$SECRET" \
         -e ARCANA_DATABASE_DRIVER=postgres -e ARCANA_DATABASE_HOST="$ID-pg" -e ARCANA_DATABASE_PORT=5432 \
         -e ARCANA_DATABASE_NAME=arcana -e ARCANA_DATABASE_USER=postgres -e ARCANA_DATABASE_PASSWORD="$SECRET" \
-        -e ARCANA_REDIS_HOST="$ID-redis" -e ARCANA_DEPLOYMENT_PROTOCOL=http \
+        -e ARCANA_REDIS_HOST="$ID-redis" \
         -e ARCANA_PLUGIN_AUTO_LOAD=true -e ARCANA_PLUGIN_ALLOWED_SHA256="$ALLOWED" \
         "$2" >/dev/null
 }

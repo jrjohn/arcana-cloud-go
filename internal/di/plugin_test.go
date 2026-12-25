@@ -86,7 +86,7 @@ func bootServer(t *testing.T, env map[string]string) *testServer {
 
 	t.Setenv("ARCANA_SERVER_HOST", "127.0.0.1")
 	t.Setenv("ARCANA_SERVER_PORT", fmt.Sprint(port))
-	t.Setenv("ARCANA_JWT_SECRET", "plugin-test-secret")
+	t.Setenv("ARCANA_JWT_SECRET", "plugin-test-value-0123456789abcdef")
 	t.Setenv("ARCANA_DEPLOYMENT_PROTOCOL", "http")
 	// Opening a fresh library, and bcrypt under -race, are slow on a busy machine.
 	t.Setenv("ARCANA_PLUGIN_CALL_TIMEOUT", "30s")

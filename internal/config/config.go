@@ -1,6 +1,7 @@
 package config
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"strings"
@@ -343,10 +344,33 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("ssr.cache_ttl", 3600)
 }
 
+// minJWTSecretLength is the HS256 key size (256 bits), the same minimum as GRPC_SHARED_SECRET
+const minJWTSecretLength = 32
+
+// placeholderSecretMarkers appear in example values, which are public and must never sign tokens
+var placeholderSecretMarkers = []string{"${", "change-this", "change-in-production", "changeme"}
+
+// validateJWTSecret refuses a missing, short or example signing secret. It never prints the value.
+func validateJWTSecret(secret string) error {
+	if secret == "" {
+		return errors.New("JWT secret is required: set JWT_SECRET")
+	}
+	lower := strings.ToLower(secret)
+	for _, marker := range placeholderSecretMarkers {
+		if strings.Contains(lower, marker) {
+			return errors.New("JWT secret is a placeholder: set JWT_SECRET to a random value")
+		}
+	}
+	if len(secret) < minJWTSecretLength {
+		return fmt.Errorf("JWT secret is too short: use at least %d characters", minJWTSecretLength)
+	}
+	return nil
+}
+
 // Validate checks if the configuration is valid
 func (c *Config) Validate() error {
-	if c.JWT.Secret == "" {
-		return fmt.Errorf("JWT secret is required")
+	if err := validateJWTSecret(c.JWT.Secret); err != nil {
+		return err
 	}
 	if c.Database.Name == "" {
 		return fmt.Errorf("database name is required")
