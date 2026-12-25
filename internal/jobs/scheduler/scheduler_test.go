@@ -8,6 +8,8 @@ import (
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs/queue"
 	"github.com/jrjohn/arcana-cloud-go/internal/testutil"
+
+	"go.uber.org/zap"
 )
 
 func setupTestScheduler(t *testing.T) (*Scheduler, *queue.RedisQueue, context.Context) {
@@ -451,5 +453,20 @@ func BenchmarkScheduler_GetNextRun(b *testing.B) {
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		sched.GetNextRun("bench-job")
+	}
+}
+
+// RegisterJob accepts five-field expressions, so the cron runner must accept them too.
+func TestScheduler_EverySupportedScheduleReachesCron(t *testing.T) {
+	s := NewScheduler(nil, nil, zap.NewNop())
+	schedules := []string{EveryMinute, EveryFiveMinutes, EveryHour, DailyMidnight, WeeklyMonday, MonthlyFirst}
+	for _, schedule := range schedules {
+		if err := s.RegisterJob(ScheduledJob{Name: schedule, Schedule: schedule, JobType: "test"}); err != nil {
+			t.Fatalf("%s: %v", schedule, err)
+		}
+	}
+	s.setupCronJobs()
+	if got := len(s.cron.Entries()); got != len(schedules) {
+		t.Fatalf("%d of %d jobs are scheduled", got, len(schedules))
 	}
 }

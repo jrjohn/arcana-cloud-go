@@ -92,7 +92,7 @@ func NewSchedulerWithConfig(redisClient *redis.Client, jobQueue jobs.Queue, logg
 		queue:      jobQueue,
 		logger:     logger,
 		config:     config,
-		cron:       cron.New(cron.WithSeconds()),
+		cron:       cron.New(),
 		jobs:       make(map[string]ScheduledJob),
 		instanceID: uuid.New().String(),
 		stopCh:     make(chan struct{}),

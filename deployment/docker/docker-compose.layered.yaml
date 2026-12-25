@@ -49,7 +49,7 @@ services:
       ARCANA_DATABASE_USER: arcana
       ARCANA_DATABASE_PASSWORD: ${MYSQL_PASSWORD:-arcanapassword}
       ARCANA_REDIS_HOST: redis
-      JWT_SECRET: ${JWT_SECRET:-change-this-in-production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (>=32 chars)}
       ARCANA_DEPLOYMENT_MODE: layered
       ARCANA_DEPLOYMENT_LAYER: repository
       ARCANA_DEPLOYMENT_PROTOCOL: grpc
@@ -74,7 +74,7 @@ services:
     environment:
       ARCANA_APP_ENVIRONMENT: production
       ARCANA_REDIS_HOST: redis
-      JWT_SECRET: ${JWT_SECRET:-change-this-in-production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (>=32 chars)}
       ARCANA_DEPLOYMENT_MODE: layered
       ARCANA_DEPLOYMENT_LAYER: service
       ARCANA_DEPLOYMENT_PROTOCOL: grpc
@@ -96,7 +96,7 @@ services:
     restart: unless-stopped
     environment:
       ARCANA_APP_ENVIRONMENT: production
-      JWT_SECRET: ${JWT_SECRET:-change-this-in-production}
+      JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (>=32 chars)}
       ARCANA_DEPLOYMENT_MODE: layered
       ARCANA_DEPLOYMENT_LAYER: controller
       ARCANA_DEPLOYMENT_PROTOCOL: grpc
