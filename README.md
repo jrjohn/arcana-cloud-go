@@ -262,7 +262,7 @@ docker build -f Dockerfile.plugins --target plugin -o plugins \
 shasum -a 256 plugins/hello.so
 
 # plus the usual database, Redis and secret settings
-docker run -v "$PWD/plugins:/app/plugins:ro" \
+docker run -v "$PWD/plugins:/app/plugins:ro" -e ARCANA_DEPLOYMENT_PROTOCOL=http \
     -e ARCANA_PLUGIN_AUTO_LOAD=true -e ARCANA_PLUGIN_ALLOWED_SHA256=<digest> arcana-cloud-go:plugins
 ```
 
