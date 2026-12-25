@@ -1,11 +1,8 @@
 package http
 
 import (
-	"encoding/json"
 	"net/http"
 	"strconv"
-	"strings"
-	"time"
 
 	"github.com/gin-gonic/gin"
 
@@ -13,6 +10,7 @@ import (
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/response"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs/scheduler"
+	"github.com/jrjohn/arcana-cloud-go/internal/mapper"
 	"github.com/jrjohn/arcana-cloud-go/internal/middleware"
 )
 
@@ -78,56 +76,15 @@ func (c *JobController) RegisterRoutes(router *gin.RouterGroup) {
 // @Router /api/v1/jobs [post]
 func (c *JobController) EnqueueJob(ctx *gin.Context) {
 	var req request.EnqueueJobRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, response.NewErrorWithDetails[any](msgValidationFailed, err.Error()))
+	if !bindJSON(ctx, &req) {
 		return
 	}
 
-	// Build options
-	var opts []jobs.JobOption
-
-	// Parse priority
-	switch strings.ToLower(req.Priority) {
-	case "low":
-		opts = append(opts, jobs.WithPriority(jobs.PriorityLow))
-	case "high":
-		opts = append(opts, jobs.WithPriority(jobs.PriorityHigh))
-	case "critical":
-		opts = append(opts, jobs.WithPriority(jobs.PriorityCritical))
-	default:
-		opts = append(opts, jobs.WithPriority(jobs.PriorityNormal))
-	}
-
-	// Handle scheduling
-	if req.ScheduledAt != "" {
-		scheduledAt, err := time.Parse(time.RFC3339, req.ScheduledAt)
-		if err != nil {
-			ctx.JSON(http.StatusBadRequest, response.NewError[any]("invalid scheduled_at format, use RFC3339"))
-			return
-		}
-		opts = append(opts, jobs.WithScheduledAt(scheduledAt))
-	} else if req.DelaySeconds > 0 {
-		opts = append(opts, jobs.WithDelay(time.Duration(req.DelaySeconds)*time.Second))
-	}
-
-	if req.UniqueKey != "" {
-		opts = append(opts, jobs.WithUniqueKey(req.UniqueKey))
-	}
-
-	if len(req.Tags) > 0 {
-		opts = append(opts, jobs.WithTags(req.Tags...))
-	}
-
-	// Unmarshal payload to verify it's valid JSON
-	var payload any
-	if err := json.Unmarshal(req.Payload, &payload); err != nil {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any]("invalid payload JSON"))
-		return
-	}
-
-	jobID, err := c.jobService.Enqueue(ctx.Request.Context(), req.Type, payload, opts...)
+	jobID, err := c.enqueue(ctx, &req)
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, response.NewError[any]("failed to enqueue job"))
+		respondError(ctx, err, "failed to enqueue job",
+			errorReply{mapper.ErrInvalidScheduledAt, http.StatusBadRequest, mapper.ErrInvalidScheduledAt.Error()},
+			errorReply{mapper.ErrInvalidPayload, http.StatusBadRequest, mapper.ErrInvalidPayload.Error()})
 		return
 	}
 
@@ -135,6 +92,19 @@ func (c *JobController) EnqueueJob(ctx *gin.Context) {
 		JobID:   jobID,
 		Message: "Job enqueued successfully",
 	}, "Job enqueued"))
+}
+
+// enqueue maps the request and hands it to the job service.
+func (c *JobController) enqueue(ctx *gin.Context, req *request.EnqueueJobRequest) (string, error) {
+	opts, err := mapper.ToJobOptions(req)
+	if err != nil {
+		return "", err
+	}
+	payload, err := mapper.ToJobPayload(req.Payload)
+	if err != nil {
+		return "", err
+	}
+	return c.jobService.Enqueue(ctx.Request.Context(), req.Type, payload, opts...)
 }
 
 // GetJob retrieves a job by ID
@@ -147,9 +117,8 @@ func (c *JobController) EnqueueJob(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[response.JobResponse]
 // @Router /api/v1/jobs/{id} [get]
 func (c *JobController) GetJob(ctx *gin.Context) {
-	jobID := ctx.Param("id")
-	if jobID == "" {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any](msgJobIDRequired))
+	jobID, ok := requireParam(ctx, "id", msgJobIDRequired)
+	if !ok {
 		return
 	}
 
@@ -159,7 +128,7 @@ func (c *JobController) GetJob(ctx *gin.Context) {
 		return
 	}
 
-	ctx.JSON(http.StatusOK, response.NewSuccessWithData(c.toJobResponse(job)))
+	ctx.JSON(http.StatusOK, response.NewSuccessWithData(mapper.ToJobResponse(job)))
 }
 
 // CancelJob cancels a pending job
@@ -172,9 +141,8 @@ func (c *JobController) GetJob(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[any]
 // @Router /api/v1/jobs/{id} [delete]
 func (c *JobController) CancelJob(ctx *gin.Context) {
-	jobID := ctx.Param("id")
-	if jobID == "" {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any](msgJobIDRequired))
+	jobID, ok := requireParam(ctx, "id", msgJobIDRequired)
+	if !ok {
 		return
 	}
 
@@ -196,9 +164,8 @@ func (c *JobController) CancelJob(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[any]
 // @Router /api/v1/jobs/{id}/retry [post]
 func (c *JobController) RetryJob(ctx *gin.Context) {
-	jobID := ctx.Param("id")
-	if jobID == "" {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any](msgJobIDRequired))
+	jobID, ok := requireParam(ctx, "id", msgJobIDRequired)
+	if !ok {
 		return
 	}
 
@@ -220,32 +187,11 @@ func (c *JobController) RetryJob(ctx *gin.Context) {
 func (c *JobController) GetQueueStats(ctx *gin.Context) {
 	stats, err := c.jobService.GetQueueStats(ctx.Request.Context())
 	if err != nil {
-		ctx.JSON(http.StatusInternalServerError, response.NewError[any]("failed to get queue stats"))
+		respondError(ctx, err, "failed to get queue stats")
 		return
 	}
 
-	resp := response.QueueStatsResponse{
-		Pending:    stats.Pending,
-		Scheduled:  stats.Scheduled,
-		Completed:  stats.Completed,
-		Failed:     stats.Failed,
-		Dead:       stats.Dead,
-		QueueSizes: stats.QueueSizes,
-		WorkerStats: response.WorkerStatsResponse{
-			Running:       stats.WorkerStats.Running,
-			ActiveWorkers: stats.WorkerStats.ActiveWorkers,
-			Concurrency:   stats.WorkerStats.Concurrency,
-			ProcessedJobs: stats.WorkerStats.ProcessedJobs,
-			FailedJobs:    stats.WorkerStats.FailedJobs,
-		},
-		SchedulerStats: response.SchedulerStatsResponse{
-			IsLeader:          stats.SchedulerStats.IsLeader,
-			RegisteredJobs:    stats.SchedulerStats.RegisteredJobs,
-			ScheduledJobNames: stats.SchedulerStats.ScheduledJobNames,
-		},
-	}
-
-	ctx.JSON(http.StatusOK, response.NewSuccessWithData(resp))
+	ctx.JSON(http.StatusOK, response.NewSuccessWithData(mapper.ToQueueStatsResponse(stats)))
 }
 
 // GetDashboard returns a comprehensive dashboard view
@@ -282,7 +228,7 @@ func (c *JobController) GetDLQJobs(ctx *gin.Context) {
 
 	resp := make([]response.JobResponse, len(dlqJobs))
 	for i, job := range dlqJobs {
-		resp[i] = *c.toJobResponse(job)
+		resp[i] = *mapper.ToJobResponse(job)
 	}
 
 	ctx.JSON(http.StatusOK, response.NewSuccessWithData(resp))
@@ -298,9 +244,8 @@ func (c *JobController) GetDLQJobs(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[any]
 // @Router /api/v1/jobs/dlq/{id}/retry [post]
 func (c *JobController) RetryDLQJob(ctx *gin.Context) {
-	jobID := ctx.Param("id")
-	if jobID == "" {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any](msgJobIDRequired))
+	jobID, ok := requireParam(ctx, "id", msgJobIDRequired)
+	if !ok {
 		return
 	}
 
@@ -342,11 +287,13 @@ func (c *JobController) GetScheduledJobs(ctx *gin.Context) {
 		ctx.JSON(http.StatusOK, response.NewSuccessWithData([]response.ScheduledJobResponse{}))
 		return
 	}
+	ctx.JSON(http.StatusOK, response.NewSuccessWithData(c.scheduledJobs()))
+}
 
-	scheduledJobs := c.scheduler.ListJobs()
-	resp := make([]response.ScheduledJobResponse, len(scheduledJobs))
-
-	for i, job := range scheduledJobs {
+func (c *JobController) scheduledJobs() []response.ScheduledJobResponse {
+	jobList := c.scheduler.ListJobs()
+	resp := make([]response.ScheduledJobResponse, len(jobList))
+	for i, job := range jobList {
 		nextRun, _ := c.scheduler.GetNextRun(job.Name)
 		resp[i] = response.ScheduledJobResponse{
 			Name:     job.Name,
@@ -356,24 +303,5 @@ func (c *JobController) GetScheduledJobs(ctx *gin.Context) {
 			Priority: job.Priority,
 		}
 	}
-
-	ctx.JSON(http.StatusOK, response.NewSuccessWithData(resp))
-}
-
-func (c *JobController) toJobResponse(job *jobs.JobPayload) *response.JobResponse {
-	return &response.JobResponse{
-		ID:            job.ID,
-		Type:          job.Type,
-		Priority:      job.Priority.String(),
-		Status:        string(job.Status),
-		Attempts:      job.Attempts,
-		MaxRetries:    job.MaxRetries,
-		ScheduledAt:   job.ScheduledAt,
-		CreatedAt:     job.CreatedAt,
-		StartedAt:     job.StartedAt,
-		CompletedAt:   job.CompletedAt,
-		LastError:     job.LastError,
-		CorrelationID: job.CorrelationID,
-		Tags:          job.Tags,
-	}
+	return resp
 }

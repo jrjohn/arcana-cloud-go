@@ -33,17 +33,19 @@ and Jobs are platform features wired through `internal/di/`, not demo modules.
 | Layer | Path | Contains | May depend on |
 |---|---|---|---|
 | Entry + DI | `cmd/server/main.go`, `cmd/worker/main.go`, `internal/di/*.go` | startup, Uber fx modules (`DAOModule`, `RepositoryModule`, `ServiceModule`, `ControllerModule`, …), routes in `server.go`, AutoMigrate in `database.go` | everything; the only place that imports an `impl` package |
-| HTTP boundary | `internal/controller/http/<x>_controller.go` | Gin handlers: bind → call service interface → wrap `response.ApiResponse` | service interfaces, `internal/dto`, `internal/middleware`, `internal/security` |
+| HTTP boundary | `internal/controller/http/<x>_controller.go` | Gin handlers: bind → call service interface → wrap `response.ApiResponse`; shared replies in `respond.go` | service interfaces, `internal/dto`, `internal/middleware`, `internal/security` |
 | gRPC / GraphQL boundary | `internal/controller/grpc/{service,repository}/`, `internal/controller/graphql/`; messages in `api/proto/` → `api/proto/pb` (generated) | gRPC servers per layer, GraphQL resolver | service / repository interfaces, `pb`, dto |
 | DTO | `internal/dto/request/<x>.go`, `internal/dto/response/<x>.go` | API input/output shapes, `ApiResponse`, `PagedResponse` | nothing in `internal/domain` |
+| Mapper | `internal/mapper/<x>_mapper.go` | request DTO → service arguments, service result → response DTO, for services that do not speak DTOs | `internal/dto`, service types |
 | Service | interface `internal/domain/service/<x>_service.go`; impl `internal/domain/service/impl/<x>_service_impl.go` | business rules, validation, entity → response DTO mapping (private `toXResponse`) | repository interfaces, entity, dto, security, config |
 | Repository | interface `internal/domain/repository/<x>_repository.go`; impl `.../repository/impl/<x>_repository_impl.go`; gRPC-backed `.../repository/grpc/` | domain-level data access, delegates to DAOs | DAO interfaces, entity |
 | DAO | interface `internal/domain/dao/<x>_dao.go` (embeds `BaseDAO[T, uint]`); impls `.../dao/impl/gorm/<x>_dao_impl.go` (MySQL/PostgreSQL) and `.../dao/impl/mongo/` | one data source per impl; the only code that runs queries | entity, `gorm` / mongo driver |
 | Entity | `internal/domain/entity/<x>.go` | GORM-tagged domain structs | nothing in `internal/` |
 | Cross-cutting | `internal/{config,configserver,middleware,security,resilience,observability,jobs,plugin,websocket,grpc/client}`, `pkg/{errors,logger}` | config, JWT/RBAC, circuit breaker, metrics/tracing, job queue, plugins | config, entity, dto |
 
-There is no separate use-case/interactor layer and no mapper package for DTOs: services map
-entities to response DTOs themselves. Do not invent either. Direction is one way:
+There is no separate use-case/interactor layer; do not invent one. Services map entities to
+response DTOs themselves. A boundary that calls a service speaking its own types (jobs, SSR)
+maps them in `internal/mapper`, never inside the handler. Direction is one way:
 controller → service → repository → DAO → entity. A lower layer never imports a higher one.
 Worked example of every layer: the Plugin feature — `plugin_controller.go` →
 `PluginService` / `impl/plugin_service_impl.go` → `PluginRepository` /

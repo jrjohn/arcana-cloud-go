@@ -17,7 +17,10 @@ const (
 	msgNotAuthenticated = "not authenticated"
 	msgUserNotFound     = "user not found"
 	msgFailedFetchUser  = "failed to fetch user"
+	msgInvalidUserID    = "invalid user ID"
 )
+
+var userNotFound = errorReply{service.ErrUserNotFound, http.StatusNotFound, msgUserNotFound}
 
 // UserController handles user management endpoints
 type UserController struct {
@@ -49,6 +52,16 @@ func (c *UserController) currentActor(ctx *gin.Context) service.Actor {
 		return service.Actor{}
 	}
 	return service.Actor{ID: claims.UserID, Username: claims.Username, Role: claims.Role}
+}
+
+// requireUserID returns the authenticated user's ID. Without one it writes a 401 and returns false.
+func (c *UserController) requireUserID(ctx *gin.Context) (uint, bool) {
+	userID := c.securityService.GetCurrentUserID(ctx)
+	if userID == 0 {
+		ctx.JSON(http.StatusUnauthorized, response.NewError[any](msgNotAuthenticated))
+		return 0, false
+	}
+	return userID, true
 }
 
 // denyIfForbidden writes 403 and returns true when the policy rejects the caller.
@@ -107,20 +120,14 @@ func (c *UserController) List(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[response.UserResponse]
 // @Router /api/v1/users/me [get]
 func (c *UserController) GetCurrentUser(ctx *gin.Context) {
-	userID := c.securityService.GetCurrentUserID(ctx)
-	if userID == 0 {
-		ctx.JSON(http.StatusUnauthorized, response.NewError[any](msgNotAuthenticated))
+	userID, ok := c.requireUserID(ctx)
+	if !ok {
 		return
 	}
 
 	user, err := c.userService.GetByID(ctx.Request.Context(), userID)
 	if err != nil {
-		switch err {
-		case service.ErrUserNotFound:
-			ctx.JSON(http.StatusNotFound, response.NewError[any](msgUserNotFound))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any](msgFailedFetchUser))
-		}
+		respondError(ctx, err, msgFailedFetchUser, userNotFound)
 		return
 	}
 
@@ -137,28 +144,19 @@ func (c *UserController) GetCurrentUser(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[response.UserResponse]
 // @Router /api/v1/users/me [put]
 func (c *UserController) UpdateCurrentUser(ctx *gin.Context) {
-	userID := c.securityService.GetCurrentUserID(ctx)
-	if userID == 0 {
-		ctx.JSON(http.StatusUnauthorized, response.NewError[any](msgNotAuthenticated))
+	userID, ok := c.requireUserID(ctx)
+	if !ok {
 		return
 	}
-
 	var req request.UpdateProfileRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, response.NewErrorWithDetails[any](msgValidationFailed, err.Error()))
+	if !bindJSON(ctx, &req) {
 		return
 	}
 
 	user, err := c.userService.Update(ctx.Request.Context(), userID, &req)
 	if err != nil {
-		switch err {
-		case service.ErrUserNotFound:
-			ctx.JSON(http.StatusNotFound, response.NewError[any](msgUserNotFound))
-		case service.ErrUserAlreadyExists:
-			ctx.JSON(http.StatusConflict, response.NewError[any]("email already in use"))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any]("failed to update user"))
-		}
+		respondError(ctx, err, "failed to update user", userNotFound,
+			errorReply{service.ErrUserAlreadyExists, http.StatusConflict, "email already in use"})
 		return
 	}
 
@@ -175,28 +173,18 @@ func (c *UserController) UpdateCurrentUser(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[any]
 // @Router /api/v1/users/me/password [put]
 func (c *UserController) ChangePassword(ctx *gin.Context) {
-	userID := c.securityService.GetCurrentUserID(ctx)
-	if userID == 0 {
-		ctx.JSON(http.StatusUnauthorized, response.NewError[any](msgNotAuthenticated))
+	userID, ok := c.requireUserID(ctx)
+	if !ok {
 		return
 	}
-
 	var req request.ChangePasswordRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		ctx.JSON(http.StatusBadRequest, response.NewErrorWithDetails[any](msgValidationFailed, err.Error()))
+	if !bindJSON(ctx, &req) {
 		return
 	}
 
-	err := c.userService.ChangePassword(ctx.Request.Context(), userID, &req)
-	if err != nil {
-		switch err {
-		case service.ErrUserNotFound:
-			ctx.JSON(http.StatusNotFound, response.NewError[any](msgUserNotFound))
-		case service.ErrInvalidCredentials:
-			ctx.JSON(http.StatusBadRequest, response.NewError[any]("current password is incorrect"))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any]("failed to change password"))
-		}
+	if err := c.userService.ChangePassword(ctx.Request.Context(), userID, &req); err != nil {
+		respondError(ctx, err, "failed to change password", userNotFound,
+			errorReply{service.ErrInvalidCredentials, http.StatusBadRequest, "current password is incorrect"})
 		return
 	}
 
@@ -213,25 +201,14 @@ func (c *UserController) ChangePassword(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[response.UserResponse]
 // @Router /api/v1/users/{id} [get]
 func (c *UserController) GetByID(ctx *gin.Context) {
-	idStr := ctx.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
-	if err != nil {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any]("invalid user ID"))
+	id, ok := requireIDParam(ctx, "id", msgInvalidUserID)
+	if !ok || denyIfForbidden(ctx, c.accessPolicy.CanViewUserByID(c.currentActor(ctx), id)) {
 		return
 	}
 
-	if denyIfForbidden(ctx, c.accessPolicy.CanViewUserByID(c.currentActor(ctx), uint(id))) {
-		return
-	}
-
-	user, err := c.userService.GetByID(ctx.Request.Context(), uint(id))
+	user, err := c.userService.GetByID(ctx.Request.Context(), id)
 	if err != nil {
-		switch err {
-		case service.ErrUserNotFound:
-			ctx.JSON(http.StatusNotFound, response.NewError[any](msgUserNotFound))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any](msgFailedFetchUser))
-		}
+		respondError(ctx, err, msgFailedFetchUser, userNotFound)
 		return
 	}
 
@@ -248,24 +225,14 @@ func (c *UserController) GetByID(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[response.UserResponse]
 // @Router /api/v1/users/username/{username} [get]
 func (c *UserController) GetByUsername(ctx *gin.Context) {
-	username := ctx.Param("username")
-	if username == "" {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any]("username is required"))
-		return
-	}
-
-	if denyIfForbidden(ctx, c.accessPolicy.CanViewUserByUsername(c.currentActor(ctx), username)) {
+	username, ok := requireParam(ctx, "username", "username is required")
+	if !ok || denyIfForbidden(ctx, c.accessPolicy.CanViewUserByUsername(c.currentActor(ctx), username)) {
 		return
 	}
 
 	user, err := c.userService.GetByUsername(ctx.Request.Context(), username)
 	if err != nil {
-		switch err {
-		case service.ErrUserNotFound:
-			ctx.JSON(http.StatusNotFound, response.NewError[any](msgUserNotFound))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any](msgFailedFetchUser))
-		}
+		respondError(ctx, err, msgFailedFetchUser, userNotFound)
 		return
 	}
 
@@ -282,15 +249,13 @@ func (c *UserController) GetByUsername(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[any]
 // @Router /api/v1/users/{id} [delete]
 func (c *UserController) Delete(ctx *gin.Context) {
-	idStr := ctx.Param("id")
-	id, err := strconv.ParseUint(idStr, 10, 32)
-	if err != nil {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any]("invalid user ID"))
+	id, ok := requireIDParam(ctx, "id", msgInvalidUserID)
+	if !ok {
 		return
 	}
 
-	if err := c.userService.Delete(ctx.Request.Context(), uint(id)); err != nil {
-		ctx.JSON(http.StatusInternalServerError, response.NewError[any]("failed to delete user"))
+	if err := c.userService.Delete(ctx.Request.Context(), id); err != nil {
+		respondError(ctx, err, "failed to delete user")
 		return
 	}
 
