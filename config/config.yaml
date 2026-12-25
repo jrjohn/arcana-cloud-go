@@ -38,7 +38,7 @@ redis:
   db: 0
 
 jwt:
-  secret: ${JWT_SECRET}
+  # No secret here: set JWT_SECRET (or ARCANA_JWT_SECRET), at least 32 characters.
   access_token_duration: 1h
   refresh_token_duration: 720h
   issuer: arcana-cloud

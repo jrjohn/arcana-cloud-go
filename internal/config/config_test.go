@@ -66,6 +66,8 @@ func TestCommunicationProtocol_Constants(t *testing.T) {
 	}
 }
 
+const testJWTSecret = "unit-test-signing-value-0123456789"
+
 func TestConfig_Validate(t *testing.T) {
 	tests := []struct {
 		name    string
@@ -76,7 +78,7 @@ func TestConfig_Validate(t *testing.T) {
 		{
 			name: "valid config",
 			config: Config{
-				JWT:      JWTConfig{Secret: "test-secret"},
+				JWT:      JWTConfig{Secret: testJWTSecret},
 				Database: DatabaseConfig{Name: "test-db"},
 			},
 			wantErr: false,
@@ -88,12 +90,12 @@ func TestConfig_Validate(t *testing.T) {
 				Database: DatabaseConfig{Name: "test-db"},
 			},
 			wantErr: true,
-			errMsg:  "JWT secret is required",
+			errMsg:  "JWT secret is required: set JWT_SECRET",
 		},
 		{
 			name: "missing database name",
 			config: Config{
-				JWT:      JWTConfig{Secret: "test-secret"},
+				JWT:      JWTConfig{Secret: testJWTSecret},
 				Database: DatabaseConfig{Name: ""},
 			},
 			wantErr: true,
@@ -324,7 +326,7 @@ func TestLoad_WithEnvVars(t *testing.T) {
 	}()
 
 	// Set required env vars
-	os.Setenv("ARCANA_JWT_SECRET", "test-secret-key")
+	os.Setenv("ARCANA_JWT_SECRET", testJWTSecret)
 	os.Setenv("ARCANA_DATABASE_NAME", "test-db")
 	os.Setenv("ARCANA_APP_NAME", "test-app")
 	os.Setenv("ARCANA_SERVER_PORT", "9000")
@@ -334,8 +336,8 @@ func TestLoad_WithEnvVars(t *testing.T) {
 		t.Fatalf("Load() error = %v", err)
 	}
 
-	if cfg.JWT.Secret != "test-secret-key" {
-		t.Errorf("JWT.Secret = %v, want test-secret-key", cfg.JWT.Secret)
+	if cfg.JWT.Secret != testJWTSecret {
+		t.Errorf("JWT.Secret = %v, want the env value", cfg.JWT.Secret)
 	}
 	if cfg.Database.Name != "test-db" {
 		t.Errorf("Database.Name = %v, want test-db", cfg.Database.Name)
@@ -466,7 +468,7 @@ func TestConfig_FullStruct(t *testing.T) {
 			Port: 6379,
 		},
 		JWT: JWTConfig{
-			Secret: "test-secret",
+			Secret: testJWTSecret,
 		},
 		Deployment: DeploymentConfig{
 			Mode:     DeploymentMonolithic,
@@ -527,7 +529,7 @@ func BenchmarkDatabaseConfig_DSN_Postgres(b *testing.B) {
 
 func BenchmarkConfig_Validate(b *testing.B) {
 	cfg := Config{
-		JWT:      JWTConfig{Secret: "test-secret"},
+		JWT:      JWTConfig{Secret: testJWTSecret},
 		Database: DatabaseConfig{Name: "test-db"},
 	}
 	b.ResetTimer()
@@ -537,7 +539,7 @@ func BenchmarkConfig_Validate(b *testing.B) {
 }
 
 func TestLoad_GRPCMTLSFromEnv(t *testing.T) {
-	t.Setenv("ARCANA_JWT_SECRET", "test-secret-key")
+	t.Setenv("ARCANA_JWT_SECRET", testJWTSecret)
 	t.Setenv("ARCANA_DATABASE_NAME", "test-db")
 	cfg, err := Load()
 	if err != nil {
