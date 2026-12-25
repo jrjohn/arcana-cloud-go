@@ -870,3 +870,23 @@ func TestPluginServiceErrors(t *testing.T) {
 		})
 	}
 }
+
+// The key is a file name: whatever the plugin is called, the file stays in the
+// plugins directory.
+func TestPluginService_Install_KeyIsASafeFileName(t *testing.T) {
+	pluginService, pluginRepo, _, tempDir := setupPluginService(t)
+	defer cleanupPluginService(t, tempDir)
+
+	resp, err := pluginService.Install(context.Background(),
+		&request.InstallPluginRequest{Name: "../Other Dir/x", Version: "1", Type: "SERVICE"}, bytes.NewReader([]byte("x")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored, err := pluginRepo.GetByKey(context.Background(), resp.Key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if filepath.Dir(stored.Path) != filepath.Clean(tempDir) {
+		t.Errorf("stored at %s, want directly in %s", stored.Path, tempDir)
+	}
+}

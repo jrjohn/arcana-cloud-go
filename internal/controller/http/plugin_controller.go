@@ -44,8 +44,8 @@ func (c *PluginController) RegisterRoutes(router *gin.RouterGroup) {
 		protected := plugins.Group("")
 		protected.Use(c.authMiddleware.Authenticate())
 		{
-			protected.GET("", c.List)
-			protected.GET("/:key", c.GetByKey)
+			protected.GET("", c.authMiddleware.RequireAdmin(), c.List)
+			protected.GET("/:key", c.authMiddleware.RequireAdmin(), c.GetByKey)
 			protected.POST("/install", c.authMiddleware.RequireAdmin(), c.Install)
 			protected.POST("/:key/enable", c.authMiddleware.RequireAdmin(), c.Enable)
 			protected.POST("/:key/disable", c.authMiddleware.RequireAdmin(), c.Disable)

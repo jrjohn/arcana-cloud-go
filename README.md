@@ -139,7 +139,8 @@ enforced).
 | **Security** | Request validation via Gin binding tags |
 | **Security** | Rate limiting: per-client-IP token bucket on `/api/v1`, 429 + `Retry-After` over quota; idle client buckets are evicted after `idle_ttl` (default 10m) (`ARCANA_RESILIENCE_RATE_LIMIT_*`) |
 | **Plugins** | Plugin registry REST API (install / enable / disable / uninstall, admin only) |
-| **Plugins** | Go native `.so` plugin loading — Experimental: plugins are loaded at boot when `plugin.auto_load` is set, but never started and their extension points (routes, middleware, events) are not mounted; hot-reload is not implemented |
+| **Plugins** | Go native `.so` plugins: started at boot with their routes, middleware and event listeners mounted, stopped on graceful shutdown. Off by default and only in the opt-in image (`Dockerfile.plugins`) or another cgo build; they run in the server process **without a sandbox** ([Native plugins](#native-plugins)) |
+| **Plugins** | Plugin hot reload — Experimental: not implemented, Go cannot unload a plugin; `plugin.hot_reload` only logs a warning |
 | **Jobs** | Background workers, Redis-backed queues, distributed locking, scheduling |
 | **Observability** | Structured logging (zap) |
 | **Observability** | Health probes `/health` and `/ready` |
@@ -234,9 +235,75 @@ kubectl apply -k deployment/kubernetes/layered/
 | Method | Endpoint | Description |
 |--------|----------|-------------|
 | GET | `/api/v1/plugins` | List all plugins |
+| GET | `/api/v1/plugins/:key` | Get a plugin |
 | POST | `/api/v1/plugins/install` | Install plugin |
 | POST | `/api/v1/plugins/:key/enable` | Enable plugin |
+| POST | `/api/v1/plugins/:key/disable` | Disable plugin |
 | DELETE | `/api/v1/plugins/:key` | Uninstall plugin |
+| * | `/api/v1/ext/<plugin key>/...` | Routes of a running native plugin (access token required) |
+
+All `/api/v1/plugins` endpoints above need the admin role. They change the registry and the
+plugin files; running plugins change at the next server start.
+
+## Native plugins
+
+> **A native plugin is not sandboxed.** It is compiled Go code inside the server process, with the
+> server's memory, files, network, credentials and database access. Only run plugins whose source
+> you trust as much as the server's own.
+
+Native plugins are off by default, and the default images (`Dockerfile`, `Dockerfile.ci`) are static
+binaries that cannot load them. `Dockerfile.plugins` builds an image that can, and builds plugins for
+it in the same toolchain stage, so Go version, flags and module versions match:
+
+```bash
+docker build -f Dockerfile.plugins -t arcana-cloud-go:plugins .
+docker build -f Dockerfile.plugins --target plugin -o plugins \
+    --build-arg PLUGIN=./internal/plugin/example/hello .                                 # plugins/hello.so
+shasum -a 256 plugins/hello.so
+
+# plus the usual database, Redis and secret settings
+docker run -v "$PWD/plugins:/app/plugins:ro" -e JWT_SECRET -e GRPC_SHARED_SECRET \
+    -e ARCANA_PLUGIN_AUTO_LOAD=true -e ARCANA_PLUGIN_ALLOWED_SHA256=<digest> arcana-cloud-go:plugins
+```
+
+Build both from the same commit: Go refuses a plugin whose toolchain, flags or shared packages differ
+from the server's, and the server logs the refusal. The container needs a writable temporary directory
+that is not mounted `noexec`: the verified copy of each plugin is loaded from there.
+
+Without Docker, use the same Go installation and the same flags (`-race`, `-trimpath`, ...) for both:
+
+```bash
+CGO_ENABLED=1 go build -o server ./cmd/server
+go build -buildmode=plugin -ldflags=-w -o plugins/hello.so ./internal/plugin/example/hello
+export ARCANA_PLUGIN_AUTO_LOAD=true
+export ARCANA_PLUGIN_ALLOWED_SHA256=$(shasum -a 256 plugins/hello.so | cut -d' ' -f1)   # comma separated
+```
+
+[`internal/plugin/example/hello`](internal/plugin/example/hello/main.go) is a complete sample; the
+interfaces are in `internal/plugin/api`, so a plugin's source lives in this module.
+
+- **Integrity:** a file whose digest is not listed is never opened, and an empty list loads nothing.
+  This proves the file is the one you approved, not that its code is safe.
+- **Registry:** a file installed through the REST API (`<key>.so`) runs only while its registry state
+  is `ENABLED`, and only if its digest is listed too. A file the registry does not know is run.
+- **Routes** are mounted under `/api/v1/ext/<plugin key>`, so they cannot replace core routes. They
+  always require an access token; `AdminOnly` routes also require the admin role.
+- **Middleware** runs in front of all `/api/v1` routes (not `/health`, `/ready`, `/metrics`), before
+  the core authentication, which still runs.
+- **Events:** listeners receive `user.registered` and `user.logged_in`, in order, through a queue of
+  100 per plugin. Events that do not fit are dropped and logged; events are not persisted.
+- **Failures:** a plugin that cannot be loaded, returns an error, panics or exceeds
+  `plugin.call_timeout` (default 5s) while starting is logged and left out; the server starts without
+  it. A panic in a route or middleware answers that request with 500, so middleware that panics on
+  every request makes `/api/v1` answer 500 until it is removed. Not containable: a panic in a
+  goroutine the plugin starts itself, `os.Exit`, and memory or CPU use.
+- **Not supported:** hot reload, and the `ServicePlugin`, `ScheduledJobPlugin` and `SSRViewPlugin`
+  extension points (a warning is logged).
+- **Platforms:** Linux and macOS, with a server built with `CGO_ENABLED=1`. With `auto_load` on, the
+  server logs at startup whether its binary can load plugins; one that cannot runs without them.
+- **CI:** `scripts/plugin-image-smoke.sh` builds and runs the plugin image with the sample plugin. The
+  Jenkins stage "Plugin Image" runs it on pull requests that touch the plugin, wiring or config code,
+  the Go dependencies or the image itself.
 
 ## Configuration
 
@@ -292,7 +359,7 @@ arcana-cloud-go/
 │   ├── grpc/client/           # gRPC client for layer communication
 │   ├── jobs/                  # Background job system
 │   ├── middleware/            # HTTP middleware
-│   ├── plugin/                # Plugin system
+│   ├── plugin/                # Native plugins: api, manager, mount, example
 │   └── security/              # JWT, password hashing
 ├── pkg/                       # Shared packages
 ├── tests/integration/         # Integration tests

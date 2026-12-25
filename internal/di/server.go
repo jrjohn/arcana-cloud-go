@@ -15,6 +15,7 @@ import (
 	"github.com/jrjohn/arcana-cloud-go/internal/grpc/interlayer"
 	"github.com/jrjohn/arcana-cloud-go/internal/middleware"
 	"github.com/jrjohn/arcana-cloud-go/internal/observability"
+	"github.com/jrjohn/arcana-cloud-go/internal/plugin/mount"
 )
 
 // HTTPServerModule provides HTTP server dependencies
@@ -133,12 +134,14 @@ func newAPIGroup(router *gin.Engine, rl *middleware.RateLimiter) *gin.RouterGrou
 	return router.Group("/api/v1", apiMiddleware(rl)...)
 }
 
-func registerHTTPRoutes(router *gin.Engine, rl *middleware.RateLimiter, controllers Controllers) {
+func registerHTTPRoutes(router *gin.Engine, rl *middleware.RateLimiter, plugins *mount.Mounter, controllers Controllers) {
 	// Generated OpenAPI document (unauthenticated, JSON only)
 	controllers.APIDoc.RegisterRoutes(router)
 
 	// API routes
 	api := newAPIGroup(router, rl)
+	api.Use(plugins.Middleware())
+	plugins.Attach(api)
 
 	controllers.Auth.RegisterRoutes(api)
 	controllers.User.RegisterRoutes(api)
@@ -147,7 +150,10 @@ func registerHTTPRoutes(router *gin.Engine, rl *middleware.RateLimiter, controll
 	controllers.Job.RegisterRoutes(api)
 }
 
-func startHTTPServer(lc fx.Lifecycle, server *http.Server, cfg *config.DeploymentConfig, logger *zap.Logger) {
+// startHTTPServer takes the PluginRuntime so that its hooks are registered first:
+// plugins are mounted before the server accepts requests (Gin routes must not
+// change while serving) and stopped after it has drained them.
+func startHTTPServer(lc fx.Lifecycle, _ *PluginRuntime, server *http.Server, cfg *config.DeploymentConfig, logger *zap.Logger) {
 	// Always start HTTP server for health endpoints
 	// In layered mode, non-controller layers only serve /health and /ready
 	lc.Append(fx.Hook{

@@ -81,6 +81,29 @@ pipeline {
             }
         }
 
+        // The opt-in image that can load native Go plugins: build it and the sample plugin, call the
+        // plugin's route, check that an unlisted file is refused and that the default image says it
+        // cannot load plugins. Only on PRs that touch what it depends on, so other builds do not pay.
+        stage("Plugin Image") {
+            when {
+                beforeAgent true
+                changeRequest()
+                expression {
+                    // Exit 1 = nothing relevant changed. If the diff cannot be computed, run the stage.
+                    sh(returnStatus: true, script: '''
+                        git fetch -q --no-tags origin "$CHANGE_TARGET" || exit 0
+                        BASE=$(git merge-base FETCH_HEAD HEAD) || exit 0
+                        git diff --name-only "$BASE" HEAD > .plugin-image-diff || exit 0
+                        grep -qE "^(internal/(plugin|di|config)/|cmd/server/|go[.](mod|sum)$|Dockerfile[.]plugins$|scripts/plugin-image-smoke[.]sh$|Jenkinsfile$)" .plugin-image-diff
+                    ''') != 1
+                }
+            }
+            options { timeout(time: 12, unit: 'MINUTES') }
+            steps {
+                sh 'bash scripts/plugin-image-smoke.sh "${IMAGE_TAG}:build-${BUILD_NUMBER}"'
+            }
+        }
+
         stage("Integration: Layered gRPC") {
             // Serialize this repo's layered-compose stage: main + PR builds share
             // static compose project/network/container names and collide when concurrent.
