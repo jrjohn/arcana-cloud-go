@@ -96,6 +96,7 @@ type Manager struct {
 	allowed map[string]struct{}
 	logger  *zap.Logger
 	open    func(path string) (pluginapi.Plugin, error)
+	native  bool // this binary can open shared objects
 
 	lifecycle sync.Mutex // serializes load/start/stop; held while calling plugins
 	mounter   Mounter    // guarded by lifecycle; nil outside Boot
@@ -115,6 +116,7 @@ func NewManager(cfg Config, logger *zap.Logger) *Manager {
 		allowed: make(map[string]struct{}, len(cfg.AllowedSHA256)),
 		logger:  logger,
 		open:    openNative,
+		native:  nativeSupported,
 		plugins: make(map[string]*ManagedPlugin),
 	}
 	for _, d := range cfg.AllowedSHA256 {
@@ -135,6 +137,13 @@ func NewManager(cfg Config, logger *zap.Logger) *Manager {
 func (m *Manager) Boot(ctx context.Context, gate Gate, mounter Mounter) int {
 	m.lifecycle.Lock()
 	defer m.lifecycle.Unlock()
+
+	if !m.native {
+		m.logger.Error("this server binary cannot load native plugins: no plugin will run. " +
+			"Build it with CGO_ENABLED=1 on Linux or macOS, or use the image from Dockerfile.plugins")
+		return 0
+	}
+	m.logger.Info("this server binary can load native plugins", zap.String("dir", m.cfg.Dir))
 
 	if deadline, ok := ctx.Deadline(); ok {
 		var cancel context.CancelFunc

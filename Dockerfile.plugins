@@ -1,0 +1,49 @@
+# Opt-in server image that can load native Go plugins, and the build of plugins for it.
+# The default images (Dockerfile, Dockerfile.ci) are static and cannot load plugins.
+#
+#   docker build -f Dockerfile.plugins -t arcana-cloud-go:plugins .
+#   docker build -f Dockerfile.plugins --target plugin -o plugins \
+#       --build-arg PLUGIN=./internal/plugin/example/hello .      # -> plugins/hello.so
+#
+# Go only loads a plugin built with the server's Go version, flags and dependency versions.
+# Both come from the `toolchain` stage, so build them from the same commit.
+
+# Pinned by digest: a moving tag could give the server and a later plugin different Go versions.
+# The Alpine release must match the runtime stage: both use its musl libc.
+FROM golang:1.27-alpine3.25@sha256:8a75a689dd0c842764e6df05ff6d8a06fd2c2824f3668352f747bef28e6b39fa AS toolchain
+WORKDIR /app
+RUN apk add --no-cache ca-certificates protobuf build-base
+RUN go install google.golang.org/protobuf/cmd/protoc-gen-go@v1.36.12 && \
+    go install google.golang.org/grpc/cmd/protoc-gen-go-grpc@v1.6.2
+# The flags of every build below. Without VCS stamping the same source gives the same digest.
+ENV CGO_ENABLED=1 GOFLAGS="-trimpath -buildvcs=false"
+COPY go.mod go.sum ./
+RUN go mod download
+COPY . .
+RUN mkdir -p api/proto/pb && \
+    protoc --go_out=api/proto/pb --go_opt=paths=source_relative \
+           --go-grpc_out=api/proto/pb --go-grpc_opt=paths=source_relative \
+           -I api/proto api/proto/*.proto
+
+FROM toolchain AS plugin-build
+ARG PLUGIN=./internal/plugin/example/hello
+RUN go build -buildmode=plugin -ldflags="-w -s" -o "/out/$(basename "$PLUGIN").so" "$PLUGIN"
+
+FROM scratch AS plugin
+COPY --from=plugin-build /out/ /
+
+FROM toolchain AS server-build
+RUN go build -ldflags="-w -s" -o /out/server ./cmd/server
+
+FROM alpine:3.25 AS server
+RUN apk add --no-cache ca-certificates tzdata \
+    && addgroup -g 10001 arcana \
+    && adduser -u 10001 -G arcana -s /bin/sh -D arcana
+WORKDIR /app
+COPY --from=server-build /out/server .
+RUN mkdir plugins
+USER 10001:10001
+EXPOSE 8080 9090
+HEALTHCHECK --interval=30s --timeout=3s --start-period=5s --retries=3 \
+    CMD wget --no-verbose --tries=1 --spider http://localhost:8080/health || exit 1
+ENTRYPOINT ["/app/server"]

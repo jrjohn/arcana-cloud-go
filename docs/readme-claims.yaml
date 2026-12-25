@@ -109,6 +109,7 @@ claims:
       - TestNativePlugin_NotRunUnlessPermitted
       - TestBoot_OneBrokenPluginDoesNotAffectOthers
       - TestPrepare_Rejects
+      - TestBoot_SaysWhetherTheBinaryCanLoadPlugins
   - id: plugin-hot-reload
     readme: "Plugin hot reload — Experimental"
     status: experimental

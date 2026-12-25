@@ -85,6 +85,7 @@ func newTestManager(t *testing.T, timeout time.Duration, plugins ...pluginapi.Pl
 	}
 	core, logs := observer.New(zap.DebugLevel)
 	m := NewManager(Config{Dir: dir, AllowedSHA256: digests, CallTimeout: timeout}, zap.New(core))
+	m.native = true // the fakes need no cgo
 	m.open = func(path string) (pluginapi.Plugin, error) {
 		if p := byName[filepath.Base(path)]; p != nil {
 			return p, nil
@@ -242,9 +243,37 @@ func TestNewManager_RejectsMalformedDigests(t *testing.T) {
 	}
 }
 
+// Without cgo the server starts, runs no plugin and says why, even when the
+// plugins directory is empty.
+func TestBoot_SaysWhetherTheBinaryCanLoadPlugins(t *testing.T) {
+	const can, cannot = "this server binary can load native plugins", "this server binary cannot load native plugins"
+	for name, tc := range map[string]struct {
+		native  bool
+		plugins []pluginapi.Plugin
+		started int
+		want    string
+	}{
+		"supported":                    {true, []pluginapi.Plugin{&fakePlugin{key: "good"}}, 1, can},
+		"unsupported":                  {false, []pluginapi.Plugin{&fakePlugin{key: "good"}}, 0, cannot},
+		"unsupported, empty directory": {false, nil, 0, cannot},
+	} {
+		t.Run(name, func(t *testing.T) {
+			m, logs := newTestManager(t, time.Second, tc.plugins...)
+			m.native = tc.native
+			if got := m.Boot(t.Context(), allowAll, noMount); got != tc.started {
+				t.Errorf("Boot = %d, want %d", got, tc.started)
+			}
+			if !hasLog(logs, tc.want) {
+				t.Errorf("no log entry %q", tc.want)
+			}
+		})
+	}
+}
+
 func TestBoot_MissingDirectory(t *testing.T) {
 	core, logs := observer.New(zap.DebugLevel)
 	m := NewManager(Config{Dir: filepath.Join(t.TempDir(), "missing")}, zap.New(core))
+	m.native = true
 	if m.Boot(t.Context(), allowAll, noMount) != 0 || !hasLog(logs, "cannot read plugins directory") {
 		t.Error("want 0 plugins and a log entry")
 	}

@@ -62,3 +62,6 @@ docs/swagger.json
 docs/swagger.yaml
 docs/docs.go
 arch-qube-reports/
+
+# Plugin Image stage
+.plugin-image-diff

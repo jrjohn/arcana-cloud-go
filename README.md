@@ -139,7 +139,7 @@ enforced).
 | **Security** | Request validation via Gin binding tags |
 | **Security** | Rate limiting: per-client-IP token bucket on `/api/v1`, 429 + `Retry-After` over quota; idle client buckets are evicted after `idle_ttl` (default 10m) (`ARCANA_RESILIENCE_RATE_LIMIT_*`) |
 | **Plugins** | Plugin registry REST API (install / enable / disable / uninstall, admin only) |
-| **Plugins** | Go native `.so` plugins: started at boot with their routes, middleware and event listeners mounted, stopped on graceful shutdown. Off by default; they run in the server process **without a sandbox** ([Native plugins](#native-plugins)) |
+| **Plugins** | Go native `.so` plugins: started at boot with their routes, middleware and event listeners mounted, stopped on graceful shutdown. Off by default and only in the opt-in image (`Dockerfile.plugins`) or another cgo build; they run in the server process **without a sandbox** ([Native plugins](#native-plugins)) |
 | **Plugins** | Plugin hot reload — Experimental: not implemented, Go cannot unload a plugin; `plugin.hot_reload` only logs a warning |
 | **Jobs** | Background workers, Redis-backed queues, distributed locking, scheduling |
 | **Observability** | Structured logging (zap) |
@@ -251,11 +251,29 @@ plugin files; running plugins change at the next server start.
 > server's memory, files, network, credentials and database access. Only run plugins whose source
 > you trust as much as the server's own.
 
-Native plugins are off by default. To run one, build it with the server's Go version, build flags
-(`-race`, `-trimpath`, ...) and module versions, put the `.so` in the plugins directory and list its
-SHA-256 digest:
+Native plugins are off by default, and the default images (`Dockerfile`, `Dockerfile.ci`) are static
+binaries that cannot load them. `Dockerfile.plugins` builds an image that can, and builds plugins for
+it in the same toolchain stage, so Go version, flags and module versions match:
 
 ```bash
+docker build -f Dockerfile.plugins -t arcana-cloud-go:plugins .
+docker build -f Dockerfile.plugins --target plugin -o plugins \
+    --build-arg PLUGIN=./internal/plugin/example/hello .                                 # plugins/hello.so
+shasum -a 256 plugins/hello.so
+
+# plus the usual database, Redis and secret settings
+docker run -v "$PWD/plugins:/app/plugins:ro" \
+    -e ARCANA_PLUGIN_AUTO_LOAD=true -e ARCANA_PLUGIN_ALLOWED_SHA256=<digest> arcana-cloud-go:plugins
+```
+
+Build both from the same commit: Go refuses a plugin whose toolchain, flags or shared packages differ
+from the server's, and the server logs the refusal. The container needs a writable temporary directory
+that is not mounted `noexec`: the verified copy of each plugin is loaded from there.
+
+Without Docker, use the same Go installation and the same flags (`-race`, `-trimpath`, ...) for both:
+
+```bash
+CGO_ENABLED=1 go build -o server ./cmd/server
 go build -buildmode=plugin -ldflags=-w -o plugins/hello.so ./internal/plugin/example/hello
 export ARCANA_PLUGIN_AUTO_LOAD=true
 export ARCANA_PLUGIN_ALLOWED_SHA256=$(shasum -a 256 plugins/hello.so | cut -d' ' -f1)   # comma separated
@@ -281,8 +299,11 @@ interfaces are in `internal/plugin/api`, so a plugin's source lives in this modu
   goroutine the plugin starts itself, `os.Exit`, and memory or CPU use.
 - **Not supported:** hot reload, and the `ServicePlugin`, `ScheduledJobPlugin` and `SSRViewPlugin`
   extension points (a warning is logged).
-- **Platforms:** Linux and macOS, with a server built with `CGO_ENABLED=1`. The images built by
-  `Dockerfile` and `Dockerfile.ci` use `CGO_ENABLED=0` and cannot load plugins.
+- **Platforms:** Linux and macOS, with a server built with `CGO_ENABLED=1`. With `auto_load` on, the
+  server logs at startup whether its binary can load plugins; one that cannot runs without them.
+- **CI:** `scripts/plugin-image-smoke.sh` builds and runs the plugin image with the sample plugin. The
+  Jenkins stage "Plugin Image" runs it on pull requests that touch the plugin, wiring or config code,
+  the Go dependencies or the image itself.
 
 ## Configuration
 
