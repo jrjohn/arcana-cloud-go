@@ -115,11 +115,12 @@ func (st *chainState) serveCore(w http.ResponseWriter, r *http.Request) {
 	}
 	c.Request = r
 
+	// Also after a panic, so that the server's Recovery answers the client directly.
+	// inCore stays set then: the panic is not the plugin's.
+	defer func() { c.Writer, c.Request = origWriter, origRequest }()
 	st.inCore = true
 	c.Next()
 	st.inCore = false
-
-	c.Writer, c.Request = origWriter, origRequest
 }
 
 // responseWriter sends what Gin handlers write through a plugin's writer.

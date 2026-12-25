@@ -263,3 +263,31 @@ func TestMiddleware_Behaviour(t *testing.T) {
 		})
 	}
 }
+
+type heldWriter struct {
+	http.ResponseWriter
+	code int
+	body strings.Builder
+}
+
+func (w *heldWriter) WriteHeader(code int)        { w.code = code }
+func (w *heldWriter) Write(b []byte) (int, error) { return w.body.Write(b) }
+
+// A middleware that holds the response back must not swallow the server's error reply.
+func TestMiddleware_CorePanicReachesClientPastBufferingPlugin(t *testing.T) {
+	f := newFixture(t)
+	f.mount("buffer", mwPlugin{mw: func(next http.Handler) http.Handler {
+		return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			held := &heldWriter{ResponseWriter: w, code: http.StatusOK}
+			next.ServeHTTP(held, r)
+			w.WriteHeader(held.code)
+			_, _ = io.WriteString(w, held.body.String())
+		})
+	}})
+	if rec := f.get("/api/core", ""); rec.Code != http.StatusOK || rec.Body.String() != "core" {
+		t.Fatalf("normal reply: %d %q", rec.Code, rec.Body)
+	}
+	if rec := f.get("/api/corepanic", ""); rec.Code != http.StatusInternalServerError || rec.Body.Len() == 0 {
+		t.Fatalf("panic reply: %d %q", rec.Code, rec.Body)
+	}
+}
