@@ -1,6 +1,7 @@
 package http
 
 import (
+	"context"
 	"net/http"
 
 	"github.com/gin-gonic/gin"
@@ -8,6 +9,7 @@ import (
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/service"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/request"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/response"
+	"github.com/jrjohn/arcana-cloud-go/internal/mapper"
 	"github.com/jrjohn/arcana-cloud-go/internal/middleware"
 )
 
@@ -54,42 +56,7 @@ func (c *SSRController) RegisterRoutes(router *gin.RouterGroup) {
 // @Success 200 {object} response.ApiResponse[response.RenderResponse]
 // @Router /api/v1/ssr/react/{component} [post]
 func (c *SSRController) RenderReact(ctx *gin.Context) {
-	component := ctx.Param("component")
-	if component == "" {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any]("component name is required"))
-		return
-	}
-
-	var req request.RenderRequest
-	if err := ctx.ShouldBindJSON(&req); err != nil {
-		// Allow empty body
-		req = request.RenderRequest{}
-	}
-	req.Component = component
-
-	result, err := c.ssrService.RenderReact(ctx.Request.Context(), component, req.Props)
-	if err != nil {
-		switch err {
-		case service.ErrSSREngineNotReady:
-			ctx.JSON(http.StatusServiceUnavailable, response.NewError[any]("SSR engine is not ready"))
-		case service.ErrComponentNotFound:
-			ctx.JSON(http.StatusNotFound, response.NewError[any]("component not found"))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any]("SSR rendering failed"))
-		}
-		return
-	}
-
-	resp := response.RenderResponse{
-		HTML:       result.HTML,
-		CSS:        result.CSS,
-		Scripts:    result.Scripts,
-		State:      result.State,
-		RenderTime: result.RenderTime.Milliseconds(),
-		Cached:     result.Cached,
-	}
-
-	ctx.JSON(http.StatusOK, response.NewSuccessWithData(resp))
+	c.render(ctx, c.ssrService.RenderReact)
 }
 
 // RenderAngular renders an Angular component server-side
@@ -103,41 +70,31 @@ func (c *SSRController) RenderReact(ctx *gin.Context) {
 // @Success 200 {object} response.ApiResponse[response.RenderResponse]
 // @Router /api/v1/ssr/angular/{component} [post]
 func (c *SSRController) RenderAngular(ctx *gin.Context) {
-	component := ctx.Param("component")
-	if component == "" {
-		ctx.JSON(http.StatusBadRequest, response.NewError[any]("component name is required"))
+	c.render(ctx, c.ssrService.RenderAngular)
+}
+
+type renderFunc func(ctx context.Context, component string, props map[string]any) (*service.SSRRenderResult, error)
+
+// render handles a render request for either engine. The request body is optional.
+func (c *SSRController) render(ctx *gin.Context, renderWith renderFunc) {
+	component, ok := requireParam(ctx, "component", "component name is required")
+	if !ok {
 		return
 	}
-
 	var req request.RenderRequest
 	if err := ctx.ShouldBindJSON(&req); err != nil {
 		req = request.RenderRequest{}
 	}
-	req.Component = component
 
-	result, err := c.ssrService.RenderAngular(ctx.Request.Context(), component, req.Props)
+	result, err := renderWith(ctx.Request.Context(), component, req.Props)
 	if err != nil {
-		switch err {
-		case service.ErrSSREngineNotReady:
-			ctx.JSON(http.StatusServiceUnavailable, response.NewError[any]("SSR engine is not ready"))
-		case service.ErrComponentNotFound:
-			ctx.JSON(http.StatusNotFound, response.NewError[any]("component not found"))
-		default:
-			ctx.JSON(http.StatusInternalServerError, response.NewError[any]("SSR rendering failed"))
-		}
+		respondError(ctx, err, "SSR rendering failed",
+			errorReply{service.ErrSSREngineNotReady, http.StatusServiceUnavailable, "SSR engine is not ready"},
+			errorReply{service.ErrComponentNotFound, http.StatusNotFound, "component not found"})
 		return
 	}
 
-	resp := response.RenderResponse{
-		HTML:       result.HTML,
-		CSS:        result.CSS,
-		Scripts:    result.Scripts,
-		State:      result.State,
-		RenderTime: result.RenderTime.Milliseconds(),
-		Cached:     result.Cached,
-	}
-
-	ctx.JSON(http.StatusOK, response.NewSuccessWithData(resp))
+	ctx.JSON(http.StatusOK, response.NewSuccessWithData(mapper.ToRenderResponse(result)))
 }
 
 // GetStatus returns the SSR engine status
