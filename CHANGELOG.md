@@ -1,5 +1,17 @@
 # Changelog
 
+## [1.5.0](https://github.com/jrjohn/arcana-cloud-go/compare/v1.4.3...v1.5.0) (2026-12-25)
+
+
+### Features
+
+* **plugin:** run native plugins in the server ([#184](https://github.com/jrjohn/arcana-cloud-go/issues/184)) ([0b338fa](https://github.com/jrjohn/arcana-cloud-go/commit/0b338fae871b2954bb118e69103ed760f497ab49))
+
+
+### Bug Fixes
+
+* **config:** require a signing secret and start with the default settings ([#186](https://github.com/jrjohn/arcana-cloud-go/issues/186)) ([83a0523](https://github.com/jrjohn/arcana-cloud-go/commit/83a0523303c062054349e4a8762bd72db1e46251))
+
 ## [1.4.3](https://github.com/jrjohn/arcana-cloud-go/compare/v1.4.2...v1.4.3) (2026-12-23)
 
 
