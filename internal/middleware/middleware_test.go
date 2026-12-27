@@ -126,8 +126,8 @@ func TestRequestIDConstants(t *testing.T) {
 func TestDefaultCORSConfig(t *testing.T) {
 	cfg := DefaultCORSConfig()
 
-	if len(cfg.AllowOrigins) == 0 || cfg.AllowOrigins[0] != "*" {
-		t.Error("AllowOrigins should include *")
+	if len(cfg.AllowOrigins) != 0 {
+		t.Errorf("AllowOrigins = %v, want none until configured", cfg.AllowOrigins)
 	}
 	if len(cfg.AllowMethods) == 0 {
 		t.Error("AllowMethods should not be empty")
@@ -144,7 +144,7 @@ func TestDefaultCORSConfig(t *testing.T) {
 }
 
 func TestCORS(t *testing.T) {
-	cfg := DefaultCORSConfig()
+	cfg := DefaultCORSConfig("http://example.com")
 	router := newTestRouter()
 	router.Use(CORS(cfg))
 	router.GET("/test", func(c *gin.Context) {
@@ -190,6 +190,56 @@ func TestCORS(t *testing.T) {
 			t.Errorf("Status = %v, want %v", w.Code, http.StatusOK)
 		}
 	})
+}
+
+// Credentials go only to origins that are listed by name: "*" with credentials would let any
+// website act as the signed-in user.
+func TestCORS_CredentialsNeedANamedOrigin(t *testing.T) {
+	const listed, other = "https://app.example.com", "https://evil.example.net"
+	tests := []struct {
+		name            string
+		allowed         []string
+		origin          string
+		wantOrigin      string
+		wantCredentials string
+	}{
+		{"default allows nobody", nil, other, "", ""},
+		{"listed origin", []string{listed}, listed, listed, "true"},
+		{"unlisted origin", []string{listed}, other, "", ""},
+		{"wildcard is never reflected", []string{"*"}, other, "*", ""},
+		{"wildcard next to a listed origin", []string{"*", listed}, other, "*", ""},
+		{"listed origin next to a wildcard", []string{"*", listed}, listed, listed, "true"},
+		{"sandboxed page", []string{listed}, "null", "", ""},
+		{"no origin", []string{"*"}, "", "", ""},
+	}
+	for _, tt := range tests {
+		for _, method := range []string{http.MethodGet, http.MethodOptions} {
+			t.Run(tt.name+" "+method, func(t *testing.T) {
+				router := newTestRouter()
+				router.Use(CORS(DefaultCORSConfig(tt.allowed...)))
+				router.GET("/test", func(c *gin.Context) { c.Status(http.StatusOK) })
+				req := httptest.NewRequest(method, "/test", nil)
+				if tt.origin != "" {
+					req.Header.Set("Origin", tt.origin)
+				}
+				w := httptest.NewRecorder()
+				router.ServeHTTP(w, req)
+
+				if got := w.Header().Get("Access-Control-Allow-Origin"); got != tt.wantOrigin {
+					t.Errorf("Allow-Origin = %q, want %q", got, tt.wantOrigin)
+				}
+				if got := w.Header().Get("Access-Control-Allow-Credentials"); got != tt.wantCredentials {
+					t.Errorf("Allow-Credentials = %q, want %q", got, tt.wantCredentials)
+				}
+				if tt.wantOrigin == "" && w.Header().Get("Access-Control-Allow-Methods") != "" {
+					t.Error("a refused origin must not get Allow-Methods")
+				}
+				if w.Header().Get("Vary") != "Origin" {
+					t.Errorf("Vary = %q, want Origin", w.Header().Get("Vary"))
+				}
+			})
+		}
+	}
 }
 
 func TestCORS_SpecificOrigins(t *testing.T) {
