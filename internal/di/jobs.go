@@ -10,6 +10,7 @@ import (
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
 	httpctrl "github.com/jrjohn/arcana-cloud-go/internal/controller/http"
+	"github.com/jrjohn/arcana-cloud-go/internal/domain/service"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs/handler"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs/lock"
@@ -32,8 +33,8 @@ var JobsModule = fx.Module("jobs",
 		provideJobController,
 	),
 	fx.Invoke(
-		registerDefaultHandlers,
-		registerDefaultScheduledJobs,
+		RegisterJobHandlers,
+		RegisterScheduledJobs,
 		startJobWorkers,
 	),
 )
@@ -114,8 +115,9 @@ func provideJobController(
 	return httpctrl.NewJobController(jobService, sched, authMiddleware)
 }
 
-// registerDefaultHandlers registers the default job handlers
-func registerDefaultHandlers(registry *handler.Registry, logger *zap.Logger) {
+// RegisterJobHandlers registers the default job handlers. Apart from "cleanup" they are
+// placeholders that only write a log entry.
+func RegisterJobHandlers(registry *handler.Registry, maintenance service.MaintenanceService, logger *zap.Logger) {
 	// Register email job handler
 	handler.Register(registry, "email", func(ctx context.Context, payload handler.EmailJobPayload) error {
 		logger.Info("Processing email job",
@@ -137,15 +139,7 @@ func registerDefaultHandlers(registry *handler.Registry, logger *zap.Logger) {
 	})
 
 	// Register cleanup job handler
-	handler.Register(registry, "cleanup", func(ctx context.Context, payload handler.CleanupJobPayload) error {
-		logger.Info("Processing cleanup job",
-			zap.String("type", payload.Type),
-			zap.Int("older_than_days", payload.OlderThan),
-			zap.Bool("dry_run", payload.DryRun),
-		)
-		// Note: Cleanup logic delegates to repository layer
-		return nil
-	})
+	handler.Register(registry, "cleanup", handler.Cleanup(maintenance, logger))
 
 	// Register notification job handler
 	handler.Register(registry, "notification", func(ctx context.Context, payload handler.NotificationJobPayload) error {
@@ -182,15 +176,15 @@ func registerDefaultHandlers(registry *handler.Registry, logger *zap.Logger) {
 	logger.Info("Registered default job handlers")
 }
 
-// registerDefaultScheduledJobs registers the default scheduled jobs
-func registerDefaultScheduledJobs(sched *scheduler.Scheduler, logger *zap.Logger) {
+// RegisterScheduledJobs registers the default scheduled jobs
+func RegisterScheduledJobs(sched *scheduler.Scheduler, logger *zap.Logger) {
 	// Register cleanup job - runs daily at midnight (singleton to prevent overlap)
 	if err := sched.RegisterJob(scheduler.ScheduledJob{
 		Name:     "daily-token-cleanup",
 		Schedule: scheduler.DailyMidnight,
 		JobType:  "cleanup",
 		Payload: handler.CleanupJobPayload{
-			Type:      "expired_tokens",
+			Type:      handler.CleanupExpiredTokens,
 			OlderThan: 30,
 			DryRun:    false,
 		},

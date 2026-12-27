@@ -38,30 +38,26 @@ func NewJobController(
 
 // RegisterRoutes registers the job routes
 func (c *JobController) RegisterRoutes(router *gin.RouterGroup) {
-	jobRoutes := router.Group("/jobs")
+	// Jobs belong to the system, not to a user: administrators only.
+	jobRoutes := router.Group("/jobs", c.authMiddleware.Authenticate(), c.authMiddleware.RequireAdmin())
 	{
-		// Public health/stats endpoints
+		// Statistics
 		jobRoutes.GET("/queues", c.GetQueueStats)
 		jobRoutes.GET("/dashboard", c.GetDashboard)
 
-		// Protected endpoints
-		protected := jobRoutes.Group("")
-		protected.Use(c.authMiddleware.Authenticate())
-		{
-			// Job management
-			protected.POST("", c.EnqueueJob)
-			protected.GET("/:id", c.GetJob)
-			protected.DELETE("/:id", c.CancelJob)
-			protected.POST("/:id/retry", c.RetryJob)
+		// Job management
+		jobRoutes.POST("", c.EnqueueJob)
+		jobRoutes.GET("/:id", c.GetJob)
+		jobRoutes.DELETE("/:id", c.CancelJob)
+		jobRoutes.POST("/:id/retry", c.RetryJob)
 
-			// DLQ management
-			protected.GET("/dlq", c.GetDLQJobs)
-			protected.POST("/dlq/:id/retry", c.RetryDLQJob)
-			protected.DELETE("/dlq", c.authMiddleware.RequireAdmin(), c.PurgeDLQ)
+		// DLQ management
+		jobRoutes.GET("/dlq", c.GetDLQJobs)
+		jobRoutes.POST("/dlq/:id/retry", c.RetryDLQJob)
+		jobRoutes.DELETE("/dlq", c.PurgeDLQ)
 
-			// Scheduled jobs
-			protected.GET("/scheduled", c.GetScheduledJobs)
-		}
+		// Scheduled jobs
+		jobRoutes.GET("/scheduled", c.GetScheduledJobs)
 	}
 }
 
@@ -182,6 +178,7 @@ func (c *JobController) RetryJob(ctx *gin.Context) {
 // @Tags Jobs
 // @Accept json
 // @Produce json
+// @Security BearerAuth
 // @Success 200 {object} response.ApiResponse[response.QueueStatsResponse]
 // @Router /api/v1/jobs/queues [get]
 func (c *JobController) GetQueueStats(ctx *gin.Context) {
@@ -199,6 +196,7 @@ func (c *JobController) GetQueueStats(ctx *gin.Context) {
 // @Tags Jobs
 // @Accept json
 // @Produce json
+// @Security BearerAuth
 // @Success 200 {object} response.ApiResponse[response.QueueStatsResponse]
 // @Router /api/v1/jobs/dashboard [get]
 func (c *JobController) GetDashboard(ctx *gin.Context) {

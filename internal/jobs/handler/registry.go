@@ -90,7 +90,7 @@ type WebhookJobPayload struct {
 
 // CleanupJobPayload is the payload for cleanup jobs
 type CleanupJobPayload struct {
-	Type       string `json:"type"` // "expired_tokens", "old_logs", etc.
+	Type       string `json:"type"` // "expired_tokens"
 	OlderThan  int    `json:"older_than_days"`
 	DryRun     bool   `json:"dry_run"`
 }

@@ -135,8 +135,11 @@ func (d *baseMongoDAO[T, D]) updateMany(ctx context.Context, filter bson.M, upda
 	return err
 }
 
-// deleteMany deletes all documents matching the filter.
-func (d *baseMongoDAO[T, D]) deleteMany(ctx context.Context, filter bson.M) error {
-	_, err := d.collection.DeleteMany(ctx, filter)
-	return err
+// deleteMany deletes all documents matching the filter and returns how many.
+func (d *baseMongoDAO[T, D]) deleteMany(ctx context.Context, filter bson.M) (int64, error) {
+	result, err := d.collection.DeleteMany(ctx, filter)
+	if err != nil {
+		return 0, err
+	}
+	return result.DeletedCount, nil
 }

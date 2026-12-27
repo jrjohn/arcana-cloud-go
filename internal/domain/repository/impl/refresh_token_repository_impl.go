@@ -2,6 +2,7 @@ package impl
 
 import (
 	"context"
+	"time"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/dao"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
@@ -38,7 +39,12 @@ func (r *refreshTokenRepository) RevokeAllByUserID(ctx context.Context, userID u
 	return r.dao.RevokeAllByUserID(ctx, userID)
 }
 
-// DeleteExpired removes all expired tokens from the database.
-func (r *refreshTokenRepository) DeleteExpired(ctx context.Context) error {
-	return r.dao.DeleteExpired(ctx)
+// DeleteExpired removes the tokens that expired before the given time.
+func (r *refreshTokenRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
+	return r.dao.DeleteExpired(ctx, before)
+}
+
+// CountExpired returns how many tokens DeleteExpired would remove.
+func (r *refreshTokenRepository) CountExpired(ctx context.Context, before time.Time) (int64, error) {
+	return r.dao.CountExpired(ctx, before)
 }

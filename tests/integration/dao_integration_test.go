@@ -469,8 +469,31 @@ func runRefreshTokenDAOTests(t *testing.T, userDAO dao.UserDAO, tokenDAO dao.Ref
 		}
 		require.NoError(t, tokenDAO.Create(ctx, expiredToken))
 
-		err := tokenDAO.DeleteExpired(ctx)
+		validToken := &entity.RefreshToken{
+			UserID:    user.ID,
+			Token:     "valid_" + testutil.GenerateTestID(),
+			ExpiresAt: time.Now().Add(time.Hour),
+		}
+		require.NoError(t, tokenDAO.Create(ctx, validToken))
+
+		// It expired an hour ago: too recently for a retention of a day
+		kept, err := tokenDAO.DeleteExpired(ctx, time.Now().Add(-24*time.Hour))
 		require.NoError(t, err)
+		assert.Zero(t, kept)
+
+		counted, err := tokenDAO.CountExpired(ctx, time.Now())
+		require.NoError(t, err)
+		deleted, err := tokenDAO.DeleteExpired(ctx, time.Now())
+		require.NoError(t, err)
+		assert.Equal(t, int64(1), counted)
+		assert.Equal(t, int64(1), deleted)
+
+		found, err := tokenDAO.FindByToken(ctx, expiredToken.Token)
+		require.NoError(t, err)
+		assert.Nil(t, found)
+		found, err = tokenDAO.FindByToken(ctx, validToken.Token)
+		require.NoError(t, err)
+		assert.NotNil(t, found)
 	})
 
 	t.Run("FindAll", func(t *testing.T) {

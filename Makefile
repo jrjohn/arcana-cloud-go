@@ -1,4 +1,4 @@
-.PHONY: all build run test test-unit test-integration test-jobs test-coverage test-coverage-html test-ci test-report test-report-quick test-report-ci test-open-report clean proto openapi docker docker-compose docker-test docker-test-build docker-test-up docker-test-down docker-test-logs docker-test-shell test-with-docker test-monolithic help
+.PHONY: all build run test test-unit test-integration test-jobs test-coverage test-coverage-html test-ci test-report test-report-quick test-report-ci test-open-report clean proto openapi docker docker-compose test-env-up test-env-down help
 
 # Variables
 APP_NAME := arcana-cloud-go
@@ -94,26 +94,21 @@ test-coverage-jobs:
 	@echo "Job system coverage report: coverage.jobs.html"
 	@$(GOCMD) tool cover -func=coverage.jobs.out | tail -1
 
-## test-ci: Run all tests in CI mode (with environment)
+## test-ci: Run all tests, with everything they need in Docker
 test-ci: test-env-up
-	@echo "Running CI tests..."
-	@sleep 5
-	$(GOTEST) -v -race -coverprofile=coverage.out -covermode=atomic ./...
-	$(GOTEST) -v -race -tags=integration -coverprofile=coverage.integration.out -covermode=atomic ./tests/integration/...
-	@$(MAKE) test-env-down
-	@echo "All CI tests completed"
+	@rc=0; \
+	export TEST_DB_PASSWORD=arcana_test TEST_REQUIRE_SERVICES=redis,mysql,postgresql,mongodb; \
+	$(GOTEST) -race -coverprofile=coverage.out -covermode=atomic ./... || rc=1; \
+	$(MAKE) test-env-down; \
+	$(MAKE) test-integration || rc=1; exit $$rc
 
-## test-env-up: Start test environment (Redis + MySQL)
+## test-env-up: Start Redis, MySQL, PostgreSQL and MongoDB for tests and wait until they answer
 test-env-up:
-	@echo "Starting test environment..."
-	docker-compose -f docker-compose.test.yml up -d
-	@echo "Waiting for services to be ready..."
-	@sleep 3
+	docker compose -f docker-compose.test.yml up -d --wait
 
-## test-env-down: Stop test environment
+## test-env-down: Stop and remove them
 test-env-down:
-	@echo "Stopping test environment..."
-	docker-compose -f docker-compose.test.yml down -v
+	docker compose -f docker-compose.test.yml down -v
 
 ## test-bench: Run benchmarks
 test-bench:
@@ -257,77 +252,6 @@ migrate:
 	@echo "Running migrations..."
 	$(GOBUILD) -o $(BIN_DIR)/migrate ./cmd/migrate
 	$(BIN_DIR)/migrate up
-
-## docker-test: Run all tests in Docker with MySQL and Redis (Monolithic mode)
-docker-test:
-	@echo "Starting Docker test environment..."
-	@mkdir -p coverage test-reports
-	docker-compose -f docker-compose.test.yml up --build --abort-on-container-exit test-runner
-	@echo "Tests completed. Reports available in ./coverage and ./test-reports"
-	@$(MAKE) docker-test-down
-
-## docker-test-build: Build the test Docker image
-docker-test-build:
-	@echo "Building test Docker image..."
-	docker-compose -f docker-compose.test.yml build test-runner
-
-## docker-test-up: Start test environment (MySQL + Redis) without running tests
-docker-test-up:
-	@echo "Starting test environment..."
-	docker-compose -f docker-compose.test.yml up -d mysql-test redis-test
-	@echo "Waiting for services to be healthy..."
-	@docker-compose -f docker-compose.test.yml exec mysql-test mysqladmin ping -h localhost -u root -ptestroot --wait=30 2>/dev/null || sleep 10
-	@echo "Test environment ready!"
-	@echo "MySQL: localhost:3307 (user: arcana_test, password: arcana_test)"
-	@echo "Redis: localhost:6380"
-
-## docker-test-down: Stop and remove test environment
-docker-test-down:
-	@echo "Stopping test environment..."
-	docker-compose -f docker-compose.test.yml down -v
-
-## docker-test-logs: Show test container logs
-docker-test-logs:
-	docker-compose -f docker-compose.test.yml logs -f
-
-## docker-test-shell: Open shell in test runner container
-docker-test-shell:
-	docker-compose -f docker-compose.test.yml run --rm test-runner sh
-
-## test-with-docker: Run tests locally using Docker services
-test-with-docker: docker-test-up
-	@echo "Running tests with Docker services..."
-	@sleep 3
-	ARCANA_DATABASE_HOST=localhost \
-	ARCANA_DATABASE_PORT=3307 \
-	ARCANA_DATABASE_NAME=arcana_test \
-	ARCANA_DATABASE_USER=arcana_test \
-	ARCANA_DATABASE_PASSWORD=arcana_test \
-	ARCANA_REDIS_HOST=localhost \
-	ARCANA_REDIS_PORT=6380 \
-	JWT_SECRET=test-secret-key-for-testing-purposes-only-32chars \
-	$(GOTEST) -v -race -coverprofile=coverage.out ./...
-	@$(MAKE) docker-test-down
-
-## test-monolithic: Run tests in monolithic mode with Docker
-test-monolithic: docker-test-up
-	@echo "Running tests in Monolithic mode..."
-	@sleep 3
-	ARCANA_APP_ENVIRONMENT=test \
-	ARCANA_DATABASE_HOST=localhost \
-	ARCANA_DATABASE_PORT=3307 \
-	ARCANA_DATABASE_NAME=arcana_test \
-	ARCANA_DATABASE_USER=arcana_test \
-	ARCANA_DATABASE_PASSWORD=arcana_test \
-	ARCANA_REDIS_HOST=localhost \
-	ARCANA_REDIS_PORT=6380 \
-	ARCANA_DEPLOYMENT_MODE=monolithic \
-	ARCANA_DEPLOYMENT_LAYER= \
-	ARCANA_DEPLOYMENT_PROTOCOL=http \
-	JWT_SECRET=test-secret-key-for-testing-purposes-only-32chars \
-	$(GOTEST) -v -race -coverprofile=coverage.out -covermode=atomic ./...
-	@$(GOCMD) tool cover -func=coverage.out | tail -1
-	@$(MAKE) docker-test-down
 
 ## help: Show this help message
 help:

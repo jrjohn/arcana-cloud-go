@@ -133,6 +133,16 @@ claims:
       - TestScheduler_RegisterJob_InvalidCron
       - TestWorkerPool_ProcessJob
       - TestJobs_WorkersAndSchedulerStartWithTheServer
+  - id: token-cleanup
+    readme: "Daily clean-up: deletes refresh tokens"
+    wired:
+      - symbol: NewMaintenanceService
+        from: internal/di/service.go
+      - symbol: Cleanup
+        from: internal/di/jobs.go
+    tests:
+      - TestCleanup
+      - TestJobs_WorkersAndSchedulerStartWithTheServer
   - id: zap-logging
     readme: "Structured logging (zap)"
     wired:
@@ -142,13 +152,15 @@ claims:
       - pkg/logger/logger_test.go
       - TestNew_DevelopmentVsProduction
   - id: health-probes
-    readme: "Health probes `/health` and `/ready`"
+    readme: "Health probes `/health` and `/ready`: liveness, and readiness"
     wired:
       - symbol: registerHealthRoutes
         from: internal/di/server.go
     tests:
       - internal/di/server_test.go
       - TestHealthProbes_ServedByProductionEngine
+      - TestServer_ReadyWhileDatabaseAndRedisAnswer
+      - TestServer_NotReadyWithoutRedis
   - id: request-id
     readme: "Request ID tracing (`X-Request-ID`)"
     wired:

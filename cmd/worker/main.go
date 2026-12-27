@@ -9,9 +9,13 @@ import (
 	"syscall"
 
 	"github.com/redis/go-redis/v9"
+	"go.uber.org/fx"
 	"go.uber.org/zap"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
+	"github.com/jrjohn/arcana-cloud-go/internal/di"
+	"github.com/jrjohn/arcana-cloud-go/internal/domain/service"
+	"github.com/jrjohn/arcana-cloud-go/internal/health"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs/handler"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs/lock"
@@ -31,18 +35,19 @@ func main() {
 	)
 
 	ctx := context.Background()
-	redisClient := mustConnectRedis(cfg, ctx, log)
-	defer redisClient.Close()
+	deps, connections := mustConnect(ctx, log)
+	defer func() { _ = connections.Stop(context.Background()) }()
+	redisClient := deps.redis
 
 	jobQueue := queue.NewRedisQueue(redisClient)
 	lockManager := setupLockManager(redisClient, log)
 	pool := setupWorkerPool(jobQueue, lockManager, log)
 
 	registry := handler.NewRegistry(pool, log)
-	registerHandlers(registry, log)
+	di.RegisterJobHandlers(registry, deps.maintenance, log)
 
 	sched := setupScheduler(redisClient, jobQueue, log)
-	registerScheduledJobs(sched, log)
+	di.RegisterScheduledJobs(sched, log)
 
 	ctx, cancel := context.WithCancel(ctx)
 	defer cancel()
@@ -54,7 +59,7 @@ func main() {
 		log.Fatal("Failed to start scheduler", zap.Error(err))
 	}
 
-	go startMetricsServer(sched, lockManager, log)
+	go startMetricsServer(newMux(sched, lockManager, deps.ready), log)
 
 	quit := make(chan os.Signal, 1)
 	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
@@ -83,17 +88,20 @@ func mustLoadConfig() (*config.Config, *zap.Logger) {
 	return cfg, log
 }
 
-func mustConnectRedis(cfg *config.Config, ctx context.Context, log *zap.Logger) *redis.Client {
-	client := redis.NewClient(&redis.Options{
-		Addr:     fmt.Sprintf("%s:%d", cfg.Redis.Host, cfg.Redis.Port),
-		Password: cfg.Redis.Password,
-		DB:       cfg.Redis.DB,
-	})
-	if err := client.Ping(ctx).Err(); err != nil {
-		log.Fatal("Failed to connect to Redis", zap.Error(err))
+// dependencies are the connections and services the jobs use.
+type dependencies struct {
+	redis       *redis.Client
+	maintenance service.MaintenanceService
+	ready       health.Checks
+}
+
+func mustConnect(ctx context.Context, log *zap.Logger) (dependencies, *fx.App) {
+	var deps dependencies
+	app := fx.New(di.WorkerModule, fx.NopLogger, fx.Populate(&deps.redis, &deps.maintenance, &deps.ready))
+	if err := app.Start(ctx); err != nil {
+		log.Fatal("Failed to connect to the database and Redis", zap.Error(err))
 	}
-	log.Info("Connected to Redis", zap.String("host", cfg.Redis.Host))
-	return client
+	return deps, app
 }
 
 func setupLockManager(redisClient *redis.Client, log *zap.Logger) *lock.LockManager {
@@ -128,13 +136,18 @@ func setupScheduler(redisClient *redis.Client, jobQueue *queue.RedisQueue, log *
 	return scheduler.NewSchedulerWithConfig(redisClient, jobQueue, log, schedConfig)
 }
 
-func startMetricsServer(sched *scheduler.Scheduler, lockManager *lock.LockManager, log *zap.Logger) {
+// newMux serves the metrics and the probes: /health looks at the workers, /ready at the database
+// and Redis.
+func newMux(sched *scheduler.Scheduler, lockManager *lock.LockManager, ready health.Checks) *http.ServeMux {
 	mux := http.NewServeMux()
 	mux.HandleFunc("/metrics", jobs.GlobalMetrics.PrometheusHandler())
 	mux.HandleFunc("/health", handleHealth(sched, lockManager))
-	mux.HandleFunc("/ready", handleReady())
+	mux.HandleFunc("/ready", ready.Handler())
 	mux.HandleFunc("/running", handleRunning(lockManager))
+	return mux
+}
 
+func startMetricsServer(mux http.Handler, log *zap.Logger) {
 	metricsPort := os.Getenv("METRICS_PORT")
 	if metricsPort == "" {
 		metricsPort = "9100"
@@ -156,13 +169,6 @@ func handleHealth(sched *scheduler.Scheduler, lockManager *lock.LockManager) htt
 		}
 		fmt.Fprintf(w, `{"status":"%s","workers_active":%d,"jobs_pending":%d,"is_leader":%t,"worker_id":"%s"}`,
 			health.Status, health.WorkersActive, health.JobsPending, health.IsLeader, lockManager.GetWorkerID())
-	}
-}
-
-func handleReady() http.HandlerFunc {
-	return func(w http.ResponseWriter, r *http.Request) {
-		w.WriteHeader(http.StatusOK)
-		w.Write([]byte(`{"status":"ready"}`))
 	}
 }
 
@@ -204,94 +210,4 @@ func gracefulShutdown(pool *worker.WorkerPool, sched *scheduler.Scheduler, lockM
 		log.Error("Error releasing locks", zap.Error(err))
 	}
 	log.Info("Worker shutdown complete")
-}
-
-func registerHandlers(registry *handler.Registry, log *zap.Logger) {
-	// Register all job handlers
-	handler.Register(registry, "email", func(ctx context.Context, payload handler.EmailJobPayload) error {
-		log.Info("Processing email job",
-			zap.Strings("to", payload.To),
-			zap.String("subject", payload.Subject),
-		)
-		// Implement email sending logic
-		return nil
-	})
-
-	handler.Register(registry, "webhook", func(ctx context.Context, payload handler.WebhookJobPayload) error {
-		log.Info("Processing webhook job",
-			zap.String("url", payload.URL),
-			zap.String("method", payload.Method),
-		)
-		// Implement webhook logic
-		return nil
-	})
-
-	handler.Register(registry, "cleanup", func(ctx context.Context, payload handler.CleanupJobPayload) error {
-		log.Info("Processing cleanup job",
-			zap.String("type", payload.Type),
-			zap.Int("older_than_days", payload.OlderThan),
-		)
-		// Implement cleanup logic
-		return nil
-	})
-
-	handler.Register(registry, "notification", func(ctx context.Context, payload handler.NotificationJobPayload) error {
-		log.Info("Processing notification job",
-			zap.Uint("user_id", payload.UserID),
-			zap.String("type", payload.Type),
-		)
-		// Implement notification logic
-		return nil
-	})
-
-	handler.Register(registry, "report", func(ctx context.Context, payload handler.ReportJobPayload) error {
-		log.Info("Processing report job",
-			zap.String("report_type", payload.ReportType),
-			zap.String("format", payload.Format),
-		)
-		// Implement report generation logic
-		return nil
-	})
-
-	handler.Register(registry, "sync", func(ctx context.Context, payload handler.SyncJobPayload) error {
-		log.Info("Processing sync job",
-			zap.String("source", payload.Source),
-			zap.String("destination", payload.Destination),
-		)
-		// Implement sync logic
-		return nil
-	})
-
-	log.Info("Registered job handlers")
-}
-
-func registerScheduledJobs(sched *scheduler.Scheduler, log *zap.Logger) {
-	// Daily cleanup - singleton to prevent overlap
-	sched.RegisterJob(scheduler.ScheduledJob{
-		Name:     "daily-token-cleanup",
-		Schedule: scheduler.DailyMidnight,
-		JobType:  "cleanup",
-		Payload: handler.CleanupJobPayload{
-			Type:      "expired_tokens",
-			OlderThan: 30,
-		},
-		Priority:  jobs.PriorityLow,
-		Singleton: true, // Only one instance can run at a time
-	})
-
-	// Hourly stats sync
-	sched.RegisterJob(scheduler.ScheduledJob{
-		Name:     "hourly-stats-sync",
-		Schedule: scheduler.EveryHour,
-		JobType:  "sync",
-		Payload: handler.SyncJobPayload{
-			Source:      "database",
-			Destination: "cache",
-			EntityType:  "stats",
-		},
-		Priority:  jobs.PriorityNormal,
-		Singleton: false,
-	})
-
-	log.Info("Registered scheduled jobs")
 }

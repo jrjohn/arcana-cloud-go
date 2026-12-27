@@ -439,8 +439,19 @@ func TestRefreshTokenDAO_Operations(t *testing.T) {
 	err = dao.Create(ctx, expiredToken)
 	require.NoError(t, err)
 
-	err = dao.DeleteExpired(ctx)
+	// Only what expired before the given time goes, and it is gone for good
+	for before, want := range map[time.Time]int64{time.Now().Add(-2 * time.Hour): 0, time.Now(): 1} {
+		counted, err := dao.CountExpired(ctx, before)
+		assert.NoError(t, err)
+		assert.Equal(t, want, counted)
+	}
+	deleted, err := dao.DeleteExpired(ctx, time.Now())
 	assert.NoError(t, err)
+	assert.Equal(t, int64(1), deleted)
+	var left []string
+	require.NoError(t, db.Unscoped().Model(&entity.RefreshToken{}).Order("id").Pluck("token", &left).Error)
+	assert.NotContains(t, left, "expired-token")
+	assert.Contains(t, left, "test-refresh-token-456")
 
 	// Test FindAll
 	tokens, total, err := dao.FindAll(ctx, 1, 10)
