@@ -22,12 +22,16 @@ type AuthController struct {
 	authMiddleware  *middleware.AuthMiddleware
 }
 
-// NewAuthController creates a new AuthController instance
+// NewAuthController creates a new AuthController instance. It panics without the auth middleware,
+// so a wiring mistake stops the start instead of failing on the first request.
 func NewAuthController(
 	authService service.AuthService,
 	securityService *security.SecurityService,
 	authMiddleware *middleware.AuthMiddleware,
 ) *AuthController {
+	if authMiddleware == nil {
+		panic("NewAuthController: auth middleware is nil")
+	}
 	return &AuthController{
 		authService:     authService,
 		securityService: securityService,

@@ -416,7 +416,7 @@ make test-integration
 ### Test Summary
 
 Measured 2026-12-28 with the CI command (`Dockerfile.ci` tester stage, which starts a Redis):
-**883 top-level tests passed, 0 skipped**, statement coverage **52.3%** (`go tool cover`). The
+**885 top-level tests passed, 0 skipped**, statement coverage **52.4%** (`go tool cover`). The
 integration tests (`-tags integration`, `tests/integration/`) are not part of that count; Jenkins runs
 them in the "Layered gRPC" stage. In CI a skipped test fails the build (`scripts/ci-test.sh`).
 
