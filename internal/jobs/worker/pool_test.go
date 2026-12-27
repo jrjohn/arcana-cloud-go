@@ -169,15 +169,11 @@ func TestWorkerPool_ProcessJob(t *testing.T) {
 		return processed.Load()
 	}, "Job should be processed")
 
-	// Verify job completed
-	time.Sleep(500 * time.Millisecond)
-	storedJob, err := q.GetJob(ctx, job.ID)
-	if err != nil {
-		t.Fatalf("GetJob() error = %v", err)
-	}
-	if storedJob.Status != jobs.JobStatusCompleted {
-		t.Errorf("Job status = %v, want completed", storedJob.Status)
-	}
+	// The result is stored after the handler returns
+	testutil.WaitForCondition(t, 10*time.Second, func() bool {
+		storedJob, err := q.GetJob(ctx, job.ID)
+		return err == nil && storedJob.Status == jobs.JobStatusCompleted
+	}, "Job should be stored as completed")
 }
 
 func TestWorkerPool_ProcessJobWithPayload(t *testing.T) {
@@ -362,10 +358,13 @@ func TestWorkerPool_Stats(t *testing.T) {
 		q.Enqueue(ctx, job)
 	}
 
-	// Wait for processing (BLPop has 1s minimum duration in mock)
+	// A job is counted after its result is stored, so later than the handler returns
 	testutil.WaitForCondition(t, 30*time.Second, func() bool {
-		return processed.Load() >= 5
+		return pool.Stats().ProcessedJobs >= 5
 	}, "All jobs should be processed")
+	if got := processed.Load(); got != 5 {
+		t.Errorf("handler calls = %d, want 5", got)
+	}
 
 	stats := pool.Stats()
 
@@ -396,19 +395,10 @@ func TestWorkerPool_GetRunningJobs(t *testing.T) {
 	job, _ := jobs.NewJobPayload("slow-test", nil)
 	q.Enqueue(ctx, job)
 
-	// Wait for job to start
-	time.Sleep(200 * time.Millisecond)
-
-	// Check running jobs
-	running, err := pool.GetRunningJobs(ctx)
-	if err != nil {
-		t.Fatalf("GetRunningJobs() error = %v", err)
-	}
-
-	// Should have at least one running job
-	if len(running) == 0 {
-		t.Log("No running jobs found (job may have completed)")
-	}
+	testutil.WaitForCondition(t, 10*time.Second, func() bool {
+		running, err := pool.GetRunningJobs(ctx)
+		return err == nil && len(running) == 1
+	}, "The job should be listed while it runs")
 }
 
 func TestWorkerPool_GetRunningJobs_NoLockManager(t *testing.T) {
