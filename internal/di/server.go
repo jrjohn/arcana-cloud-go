@@ -39,6 +39,7 @@ type EngineDeps struct {
 	fx.In
 
 	App        *config.AppConfig
+	Server     *config.ServerConfig
 	Resilience *config.ResilienceConfig
 	Obs        *config.ObservabilityConfig
 	Metrics    *observability.MetricsProvider
@@ -58,7 +59,7 @@ func provideGinEngine(d EngineDeps) *gin.Engine {
 	router.Use(middleware.Recovery(logger))
 	router.Use(middleware.RequestID())
 	router.Use(middleware.Logger(logger))
-	router.Use(middleware.CORS(middleware.DefaultCORSConfig()))
+	router.Use(middleware.CORS(middleware.DefaultCORSConfig(d.Server.CORSAllowedOrigins...)))
 	// d.Tracing is injected so the global tracer provider exists before
 	// the middleware is built; with tracing disabled it is a no-op tracer.
 	router.Use(observability.TracingMiddleware(cfg.Name))

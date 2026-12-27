@@ -191,3 +191,22 @@ func TestLoad_PluginDefaultsAndEnvironment(t *testing.T) {
 		t.Errorf("digests from the environment: %v, %v", cfg.Plugin.AllowedSHA256, err)
 	}
 }
+
+func TestLoad_CORSOriginsAreOptIn(t *testing.T) {
+	t.Setenv("ARCANA_JWT_SECRET", testJWTSecret)
+	cfg, err := Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(cfg.Server.CORSAllowedOrigins) != 0 {
+		t.Errorf("default origins = %v, want none", cfg.Server.CORSAllowedOrigins)
+	}
+	t.Setenv("ARCANA_SERVER_CORS_ALLOWED_ORIGINS", "https://a.example,https://b.example")
+	cfg, err = Load()
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := cfg.Server.CORSAllowedOrigins; len(got) != 2 || got[1] != "https://b.example" {
+		t.Errorf("origins from the environment = %v", got)
+	}
+}

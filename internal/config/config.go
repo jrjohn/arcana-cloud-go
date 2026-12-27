@@ -120,6 +120,10 @@ type ServerConfig struct {
 	ReadTimeout  time.Duration `mapstructure:"read_timeout"`
 	WriteTimeout time.Duration `mapstructure:"write_timeout"`
 	IdleTimeout  time.Duration `mapstructure:"idle_timeout"`
+	// CORSAllowedOrigins lists the browser origins that may call the API (env
+	// ARCANA_SERVER_CORS_ALLOWED_ORIGINS, comma separated). Empty: none. "*": any
+	// origin, without credentials.
+	CORSAllowedOrigins []string `mapstructure:"cors_allowed_origins"`
 }
 
 // GRPCConfig holds gRPC server settings
@@ -264,6 +268,7 @@ func setDefaults(v *viper.Viper) {
 	v.SetDefault("server.read_timeout", 30*time.Second)
 	v.SetDefault("server.write_timeout", 30*time.Second)
 	v.SetDefault("server.idle_timeout", 60*time.Second)
+	v.SetDefault("server.cors_allowed_origins", []string{})
 
 	// gRPC defaults
 	v.SetDefault("grpc.host", "0.0.0.0")

@@ -63,6 +63,7 @@ claims:
     tests:
       - TestCORS
       - TestDefaultCORSConfig
+      - TestCORS_CredentialsNeedANamedOrigin
   - id: request-validation
     readme: "Request validation via Gin binding tags"
     wired:
