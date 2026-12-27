@@ -226,6 +226,9 @@ func registerDefaultScheduledJobs(sched *scheduler.Scheduler, logger *zap.Logger
 func startJobWorkers(lc fx.Lifecycle, pool *worker.WorkerPool, sched *scheduler.Scheduler, lm *lock.LockManager, logger *zap.Logger) {
 	lc.Append(fx.Hook{
 		OnStart: func(ctx context.Context) error {
+			// fx ends this context when its start timeout is over (15 s). Workers and scheduler
+			// run until OnStop.
+			ctx = context.WithoutCancel(ctx)
 			logger.Info("Starting job worker pool",
 				zap.String("worker_id", lm.GetWorkerID()),
 			)

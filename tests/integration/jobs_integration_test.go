@@ -85,9 +85,10 @@ func TestIntegration_FullJobLifecycle(t *testing.T) {
 		jobIDs[i] = jobID
 	}
 
-	// Wait for all jobs to be processed
+	// Wait for all jobs to be processed, and marked so (that happens after the handler returned)
 	testutil.WaitForCondition(t, 10*time.Second, func() bool {
-		return processedCount.Load() >= int32(jobCount)
+		stats, err := service.GetQueueStats(ctx)
+		return err == nil && processedCount.Load() >= int32(jobCount) && stats.Completed >= int64(jobCount)
 	}, "All jobs should be processed")
 
 	// Verify all jobs completed

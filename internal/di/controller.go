@@ -25,8 +25,9 @@ var ControllerModule = fx.Module("controller",
 func provideAuthController(
 	authService service.AuthService,
 	securityService *security.SecurityService,
+	authMiddleware *middleware.AuthMiddleware,
 ) *httpctrl.AuthController {
-	return httpctrl.NewAuthController(authService, securityService)
+	return httpctrl.NewAuthController(authService, securityService, authMiddleware)
 }
 
 func provideUserController(

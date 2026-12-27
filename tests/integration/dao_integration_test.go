@@ -15,7 +15,14 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 	"go.mongodb.org/mongo-driver/v2/mongo"
+	"gorm.io/gorm"
 )
+
+// migrate creates the tables the way the server does at start-up (internal/di/database.go).
+func migrate(t *testing.T, db *gorm.DB) {
+	t.Helper()
+	require.NoError(t, db.AutoMigrate(&entity.User{}, &entity.RefreshToken{}, &entity.Plugin{}, &entity.PluginExtension{}))
+}
 
 // ========================================
 // MySQL Integration Tests
@@ -28,8 +35,7 @@ func TestIntegration_MySQL_UserDAO(t *testing.T) {
 	config := testutil.DefaultTestConfig()
 	db := testutil.NewTestMySQLDB(t, config)
 
-	// Auto-migrate
-	require.NoError(t, db.AutoMigrate(&entity.User{}))
+	migrate(t, db)
 
 	userDAO := gormdao.NewUserDAO(db)
 	runUserDAOTests(t, userDAO)
@@ -42,8 +48,7 @@ func TestIntegration_MySQL_RefreshTokenDAO(t *testing.T) {
 	config := testutil.DefaultTestConfig()
 	db := testutil.NewTestMySQLDB(t, config)
 
-	require.NoError(t, db.AutoMigrate(&entity.User{}))
-	require.NoError(t, db.AutoMigrate(&entity.RefreshToken{}))
+	migrate(t, db)
 
 	userDAO := gormdao.NewUserDAO(db)
 	tokenDAO := gormdao.NewRefreshTokenDAO(db)
@@ -57,7 +62,7 @@ func TestIntegration_MySQL_PluginDAO(t *testing.T) {
 	config := testutil.DefaultTestConfig()
 	db := testutil.NewTestMySQLDB(t, config)
 
-	require.NoError(t, db.AutoMigrate(&entity.Plugin{}))
+	migrate(t, db)
 
 	pluginDAO := gormdao.NewPluginDAO(db)
 	runPluginDAOTests(t, pluginDAO)
@@ -70,8 +75,7 @@ func TestIntegration_MySQL_PluginExtensionDAO(t *testing.T) {
 	config := testutil.DefaultTestConfig()
 	db := testutil.NewTestMySQLDB(t, config)
 
-	require.NoError(t, db.AutoMigrate(&entity.Plugin{}))
-	require.NoError(t, db.AutoMigrate(&entity.PluginExtension{}))
+	migrate(t, db)
 
 	pluginDAO := gormdao.NewPluginDAO(db)
 	extDAO := gormdao.NewPluginExtensionDAO(db)
@@ -89,22 +93,7 @@ func TestIntegration_Postgres_UserDAO(t *testing.T) {
 	config := testutil.DefaultTestConfig()
 	db := testutil.NewTestPostgresDB(t, config)
 
-	// Create tables using raw SQL to avoid GORM introspection issues with PostgreSQL
-	db.Exec(`CREATE TABLE IF NOT EXISTS users (
-		id BIGSERIAL PRIMARY KEY,
-		username VARCHAR(50) UNIQUE NOT NULL,
-		email VARCHAR(100) UNIQUE NOT NULL,
-		password TEXT NOT NULL,
-		first_name VARCHAR(50),
-		last_name VARCHAR(50),
-		role VARCHAR(20) NOT NULL DEFAULT 'USER',
-		is_active BOOLEAN DEFAULT true,
-		is_verified BOOLEAN DEFAULT false,
-		created_at TIMESTAMPTZ,
-		updated_at TIMESTAMPTZ,
-		deleted_at TIMESTAMPTZ
-	)`)
-	db.Exec(`CREATE INDEX IF NOT EXISTS idx_users_deleted_at ON users(deleted_at)`)
+	migrate(t, db)
 
 	userDAO := gormdao.NewUserDAO(db)
 	runUserDAOTests(t, userDAO)
@@ -117,32 +106,7 @@ func TestIntegration_Postgres_RefreshTokenDAO(t *testing.T) {
 	config := testutil.DefaultTestConfig()
 	db := testutil.NewTestPostgresDB(t, config)
 
-	// Create tables using raw SQL to avoid GORM introspection issues with PostgreSQL
-	db.Exec(`CREATE TABLE IF NOT EXISTS users (
-		id BIGSERIAL PRIMARY KEY,
-		username VARCHAR(50) UNIQUE NOT NULL,
-		email VARCHAR(100) UNIQUE NOT NULL,
-		password TEXT NOT NULL,
-		first_name VARCHAR(50),
-		last_name VARCHAR(50),
-		role VARCHAR(20) NOT NULL DEFAULT 'USER',
-		is_active BOOLEAN DEFAULT true,
-		is_verified BOOLEAN DEFAULT false,
-		created_at TIMESTAMPTZ,
-		updated_at TIMESTAMPTZ,
-		deleted_at TIMESTAMPTZ
-	)`)
-	db.Exec(`CREATE TABLE IF NOT EXISTS refresh_tokens (
-		id BIGSERIAL PRIMARY KEY,
-		user_id BIGINT NOT NULL,
-		token VARCHAR(500) UNIQUE NOT NULL,
-		expires_at TIMESTAMPTZ NOT NULL,
-		revoked BOOLEAN DEFAULT false,
-		created_at TIMESTAMPTZ,
-		deleted_at TIMESTAMPTZ
-	)`)
-	db.Exec(`CREATE INDEX IF NOT EXISTS idx_users_deleted_at ON users(deleted_at)`)
-	db.Exec(`CREATE INDEX IF NOT EXISTS idx_refresh_tokens_deleted_at ON refresh_tokens(deleted_at)`)
+	migrate(t, db)
 
 	userDAO := gormdao.NewUserDAO(db)
 	tokenDAO := gormdao.NewRefreshTokenDAO(db)
@@ -156,26 +120,7 @@ func TestIntegration_Postgres_PluginDAO(t *testing.T) {
 	config := testutil.DefaultTestConfig()
 	db := testutil.NewTestPostgresDB(t, config)
 
-	// Create tables using raw SQL to avoid GORM introspection issues with PostgreSQL
-	db.Exec(`CREATE TABLE IF NOT EXISTS plugins (
-		id BIGSERIAL PRIMARY KEY,
-		key VARCHAR(100) UNIQUE NOT NULL,
-		name VARCHAR(200) NOT NULL,
-		description VARCHAR(1000),
-		version VARCHAR(50) NOT NULL,
-		author VARCHAR(200),
-		type VARCHAR(50) NOT NULL,
-		state VARCHAR(20) NOT NULL DEFAULT 'INSTALLED',
-		config TEXT,
-		checksum VARCHAR(128),
-		path VARCHAR(500),
-		installed_at TIMESTAMPTZ,
-		enabled_at TIMESTAMPTZ,
-		created_at TIMESTAMPTZ,
-		updated_at TIMESTAMPTZ,
-		deleted_at TIMESTAMPTZ
-	)`)
-	db.Exec(`CREATE INDEX IF NOT EXISTS idx_plugins_deleted_at ON plugins(deleted_at)`)
+	migrate(t, db)
 
 	pluginDAO := gormdao.NewPluginDAO(db)
 	runPluginDAOTests(t, pluginDAO)
@@ -188,38 +133,7 @@ func TestIntegration_Postgres_PluginExtensionDAO(t *testing.T) {
 	config := testutil.DefaultTestConfig()
 	db := testutil.NewTestPostgresDB(t, config)
 
-	// Create tables using raw SQL to avoid GORM introspection issues with PostgreSQL
-	db.Exec(`CREATE TABLE IF NOT EXISTS plugins (
-		id BIGSERIAL PRIMARY KEY,
-		key VARCHAR(100) UNIQUE NOT NULL,
-		name VARCHAR(200) NOT NULL,
-		description VARCHAR(1000),
-		version VARCHAR(50) NOT NULL,
-		author VARCHAR(200),
-		type VARCHAR(50) NOT NULL,
-		state VARCHAR(20) NOT NULL DEFAULT 'INSTALLED',
-		config TEXT,
-		checksum VARCHAR(128),
-		path VARCHAR(500),
-		installed_at TIMESTAMPTZ,
-		enabled_at TIMESTAMPTZ,
-		created_at TIMESTAMPTZ,
-		updated_at TIMESTAMPTZ,
-		deleted_at TIMESTAMPTZ
-	)`)
-	db.Exec(`CREATE TABLE IF NOT EXISTS plugin_extensions (
-		id BIGSERIAL PRIMARY KEY,
-		plugin_id BIGINT NOT NULL,
-		name VARCHAR(200) NOT NULL,
-		type VARCHAR(50) NOT NULL,
-		path VARCHAR(500),
-		handler VARCHAR(500),
-		config TEXT,
-		created_at TIMESTAMPTZ,
-		deleted_at TIMESTAMPTZ
-	)`)
-	db.Exec(`CREATE INDEX IF NOT EXISTS idx_plugins_deleted_at ON plugins(deleted_at)`)
-	db.Exec(`CREATE INDEX IF NOT EXISTS idx_plugin_extensions_deleted_at ON plugin_extensions(deleted_at)`)
+	migrate(t, db)
 
 	pluginDAO := gormdao.NewPluginDAO(db)
 	extDAO := gormdao.NewPluginExtensionDAO(db)

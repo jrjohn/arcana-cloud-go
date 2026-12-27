@@ -209,13 +209,8 @@ func TestScheduler_LeaderElection(t *testing.T) {
 	}
 	defer sched.Stop(context.Background())
 
-	// Wait for leader election
-	time.Sleep(300 * time.Millisecond)
-
-	// Should be leader (only scheduler)
-	if !sched.IsLeader() {
-		t.Error("Scheduler should be leader")
-	}
+	// The only scheduler becomes the leader
+	testutil.WaitForCondition(t, 10*time.Second, sched.IsLeader, "Scheduler should be leader")
 }
 
 func TestScheduler_IsLeader_NotStarted(t *testing.T) {

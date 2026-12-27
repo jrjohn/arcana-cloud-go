@@ -9,6 +9,7 @@ import (
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/service"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/request"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/response"
+	"github.com/jrjohn/arcana-cloud-go/internal/middleware"
 	"github.com/jrjohn/arcana-cloud-go/internal/security"
 )
 
@@ -18,13 +19,19 @@ const msgValidationFailed = "validation failed"
 type AuthController struct {
 	authService     service.AuthService
 	securityService *security.SecurityService
+	authMiddleware  *middleware.AuthMiddleware
 }
 
 // NewAuthController creates a new AuthController instance
-func NewAuthController(authService service.AuthService, securityService *security.SecurityService) *AuthController {
+func NewAuthController(
+	authService service.AuthService,
+	securityService *security.SecurityService,
+	authMiddleware *middleware.AuthMiddleware,
+) *AuthController {
 	return &AuthController{
 		authService:     authService,
 		securityService: securityService,
+		authMiddleware:  authMiddleware,
 	}
 }
 
@@ -36,7 +43,7 @@ func (c *AuthController) RegisterRoutes(router *gin.RouterGroup) {
 		auth.POST("/login", c.Login)
 		auth.POST("/refresh", c.RefreshToken)
 		auth.POST("/logout", c.Logout)
-		auth.POST("/logout-all", c.LogoutAll)
+		auth.POST("/logout-all", c.authMiddleware.Authenticate(), c.LogoutAll)
 	}
 }
 
@@ -147,8 +154,9 @@ func (c *AuthController) Logout(ctx *gin.Context) {
 // @Router /api/v1/auth/logout-all [post]
 func (c *AuthController) LogoutAll(ctx *gin.Context) {
 	userID := c.securityService.GetCurrentUserID(ctx)
-	if userID > 0 {
-		_ = c.authService.LogoutAll(ctx.Request.Context(), userID)
+	if err := c.authService.LogoutAll(ctx.Request.Context(), userID); err != nil {
+		respondError(ctx, err, "failed to log out all sessions")
+		return
 	}
 
 	ctx.JSON(http.StatusOK, response.NewSuccess[any](nil, "All sessions logged out successfully"))

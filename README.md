@@ -369,22 +369,21 @@ arcana-cloud-go/
 ## Testing
 
 ```bash
-# Unit tests (what CI runs: go test -tags '!integration' ./...)
+# Unit tests. Those of the job system need a Redis (TEST_REDIS_ADDR, default localhost:6380)
+# and are skipped without one.
 make test
 
-# Integration tests (MySQL / PostgreSQL / MongoDB / Redis via docker compose)
+# Integration tests in Docker: the DAOs on MySQL, PostgreSQL and MongoDB, the job system on
+# Redis, and the layered gRPC tiers
 make test-integration
-
-# Docker-based layered test
-docker compose -f docker-compose.layered.test.yml up test-runner-layered
 ```
 
 ### Test Summary
 
-Measured 2026-12-10 with the CI command (`Dockerfile.ci` tester stage):
-**712 top-level tests passed, 80 skipped** (skips need a live Redis / database), statement
-coverage **37.2%** (`go tool cover`). Integration tests (`-tags integration`, `tests/integration/`)
-are not part of that count.
+Measured 2026-12-28 with the CI command (`Dockerfile.ci` tester stage, which starts a Redis):
+**877 top-level tests passed, 0 skipped**, statement coverage **51.7%** (`go tool cover`). The
+integration tests (`-tags integration`, `tests/integration/`) are not part of that count; Jenkins runs
+them in the "Layered gRPC" stage. In CI a skipped test fails the build (`scripts/ci-test.sh`).
 
 ## License
 

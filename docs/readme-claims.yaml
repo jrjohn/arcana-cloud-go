@@ -62,6 +62,7 @@ claims:
         from: internal/di/server.go
     tests:
       - TestCORS
+      - TestCORS_AppliedByProductionEngine
       - TestDefaultCORSConfig
       - TestCORS_CredentialsNeedANamedOrigin
   - id: request-validation
@@ -83,6 +84,7 @@ claims:
       - TestRateLimiter_SweeperStopsWithLifecycle
       - TestAPIGroup_RateLimited
       - TestAPIGroup_RateLimitDisabled
+      - TestServer_LimitsTheAPI
   - id: plugin-registry
     readme: "Plugin registry REST API (install / enable / disable / uninstall, admin only)"
     wired:
@@ -130,6 +132,7 @@ claims:
       - TestLockManager_HeartbeatExtendsLock
       - TestScheduler_RegisterJob_InvalidCron
       - TestWorkerPool_ProcessJob
+      - TestJobs_WorkersAndSchedulerStartWithTheServer
   - id: zap-logging
     readme: "Structured logging (zap)"
     wired:
@@ -206,3 +209,4 @@ claims:
       - TestRetry_TransientErrorRetriedUntilSuccess
       - TestRetry_NonTransientErrorNotRetried
       - TestClientPolicies_AttachedToInterLayerClient
+      - TestInterLayerClients_RetryAndOpenTheCircuit
