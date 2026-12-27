@@ -58,12 +58,15 @@ test-jobs:
 	@echo "Running job system tests..."
 	$(GOTEST) -v -race -coverprofile=coverage.out ./internal/jobs/...
 
-## test-integration: Run integration tests with Docker Compose
-test-integration: test-env-up
-	@echo "Running integration tests..."
-	@sleep 3
-	$(GOTEST) -v -race -tags=integration -coverprofile=coverage.integration.out ./tests/integration/...
-	@$(MAKE) test-env-down
+## test-integration: Run tests/integration in Docker, as CI does (all databases, layered gRPC tiers)
+test-integration:
+	docker compose -f docker-compose.ci.yml build app
+	@export CI_DB_ROOT_PASSWORD=$$(openssl rand -hex 16) CI_DB_PASSWORD=$$(openssl rand -hex 16) \
+		JWT_SECRET=$$(openssl rand -hex 32) GRPC_SHARED_SECRET=$$(openssl rand -hex 32) \
+		GO_IMAGE=localhost:5000/arcana/go-app:1.0.0; \
+	stack="docker compose -p arcana-ci-go-grpc -f deployment/layered/docker-compose-ci-grpc.yml --profile integration"; \
+	$$stack run --rm --build integration-tests; rc=$$?; \
+	$$stack down -v --rmi local; exit $$rc
 
 ## test-integration-only: Run integration tests (assumes env is already up)
 test-integration-only:

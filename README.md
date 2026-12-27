@@ -369,14 +369,13 @@ arcana-cloud-go/
 ## Testing
 
 ```bash
-# Unit tests (what CI runs: go test -tags '!integration' ./...)
+# Unit tests. Those of the job system need a Redis (TEST_REDIS_ADDR, default localhost:6380)
+# and are skipped without one.
 make test
 
-# Integration tests (MySQL / PostgreSQL / MongoDB / Redis via docker compose)
+# Integration tests in Docker: the DAOs on MySQL, PostgreSQL and MongoDB, the job system on
+# Redis, and the layered gRPC tiers
 make test-integration
-
-# Docker-based layered test
-docker compose -f docker-compose.layered.test.yml up test-runner-layered
 ```
 
 ### Test Summary

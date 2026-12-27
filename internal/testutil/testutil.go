@@ -4,6 +4,9 @@ import (
 	"context"
 	"fmt"
 	"os"
+	"path/filepath"
+	"slices"
+	"strings"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -85,18 +88,44 @@ func NewNopLogger() *zap.Logger {
 	return zap.NewNop()
 }
 
+// unavailable skips the test, unless TEST_REQUIRE_SERVICES (comma separated: redis, mysql,
+// postgresql, mongodb) names the service: CI sets it, so tests cannot silently stop running there.
+func unavailable(t *testing.T, service string, err error) {
+	t.Helper()
+	if slices.Contains(strings.Split(os.Getenv("TEST_REQUIRE_SERVICES"), ","), service) {
+		t.Fatalf("%s is required (TEST_REQUIRE_SERVICES) but not available: %v", service, err)
+	}
+	t.Skipf("%s not available: %v", service, err)
+}
+
+// redisDBs gives every package its own Redis database. "go test ./..." runs packages at the same
+// time, and NewTestRedisClient empties the database.
+var redisDBs = map[string]int{
+	"handler": 9, "lock": 10, "queue": 11, "scheduler": 12, "worker": 13, "di": 14, "integration": 15,
+}
+
+func redisDB(t *testing.T) int {
+	t.Helper()
+	pkg := strings.TrimSuffix(filepath.Base(os.Args[0]), ".test")
+	db, ok := redisDBs[pkg]
+	if !ok {
+		t.Fatalf("give package %q a database in testutil.redisDBs", pkg)
+	}
+	return db
+}
+
 // NewTestRedisClient creates a Redis client for testing
 func NewTestRedisClient(t *testing.T, config TestConfig) *redis.Client {
 	client := redis.NewClient(&redis.Options{
 		Addr: config.RedisAddr,
-		DB:   15, // Use DB 15 for tests to avoid conflicts
+		DB:   redisDB(t),
 	})
 
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 	defer cancel()
 
 	if err := client.Ping(ctx).Err(); err != nil {
-		t.Skipf("Redis not available: %v", err)
+		unavailable(t, "redis", err)
 	}
 
 	// Clean up test database
@@ -116,7 +145,7 @@ func NewTestMySQLDB(t *testing.T, config TestConfig) *gorm.DB {
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
-		t.Skipf("MySQL not available: %v", err)
+		unavailable(t, "mysql", err)
 	}
 
 	sqlDB, err := db.DB()
@@ -209,7 +238,7 @@ func SkipIfNoRedis(t *testing.T) {
 	defer cancel()
 
 	if err := client.Ping(ctx).Err(); err != nil {
-		t.Skip("Redis not available")
+		unavailable(t, "redis", err)
 	}
 }
 
@@ -220,7 +249,7 @@ func SkipIfNoMySQL(t *testing.T) {
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
-		t.Skip("MySQL not available")
+		unavailable(t, "mysql", err)
 	}
 	sqlDB, _ := db.DB()
 	sqlDB.Close()
@@ -229,11 +258,10 @@ func SkipIfNoMySQL(t *testing.T) {
 // NewTestPostgresDB creates a PostgreSQL connection for testing
 func NewTestPostgresDB(t *testing.T, config TestConfig) *gorm.DB {
 	db, err := gorm.Open(postgres.Open(config.PostgresDSN), &gorm.Config{
-		Logger:                                   logger.Default.LogMode(logger.Silent),
-		DisableForeignKeyConstraintWhenMigrating: true,
+		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
-		t.Skipf("PostgreSQL not available: %v", err)
+		unavailable(t, "postgresql", err)
 	}
 
 	sqlDB, err := db.DB()
@@ -260,7 +288,7 @@ func SkipIfNoPostgres(t *testing.T) {
 		Logger: logger.Default.LogMode(logger.Silent),
 	})
 	if err != nil {
-		t.Skip("PostgreSQL not available")
+		unavailable(t, "postgresql", err)
 	}
 	sqlDB, _ := db.DB()
 	sqlDB.Close()
@@ -274,11 +302,11 @@ func NewTestMongoDB(t *testing.T, config TestConfig) (*mongo.Client, *mongo.Data
 	clientOptions := options.Client().ApplyURI(config.MongoURI)
 	client, err := mongo.Connect(clientOptions)
 	if err != nil {
-		t.Skipf("MongoDB not available: %v", err)
+		unavailable(t, "mongodb", err)
 	}
 
 	if err := client.Ping(ctx, nil); err != nil {
-		t.Skipf("MongoDB ping failed: %v", err)
+		unavailable(t, "mongodb", err)
 	}
 
 	db := client.Database(config.MongoDB)
@@ -301,11 +329,11 @@ func SkipIfNoMongo(t *testing.T) {
 	clientOptions := options.Client().ApplyURI(config.MongoURI)
 	client, err := mongo.Connect(clientOptions)
 	if err != nil {
-		t.Skip("MongoDB not available")
+		unavailable(t, "mongodb", err)
 	}
 	defer client.Disconnect(context.Background())
 
 	if err := client.Ping(ctx, nil); err != nil {
-		t.Skip("MongoDB not available")
+		unavailable(t, "mongodb", err)
 	}
 }

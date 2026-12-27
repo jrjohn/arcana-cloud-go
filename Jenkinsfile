@@ -117,8 +117,8 @@ pipeline {
                         JENKINS_ID=$(hostname)
                         # Cleanup any leftover containers
                         GO_IMAGE=placeholder docker compose -p arcana-ci-go-grpc \
-                            -f deployment/layered/docker-compose-ci-grpc.yml \
-                            down -v --remove-orphans 2>/dev/null || true
+                            -f deployment/layered/docker-compose-ci-grpc.yml --profile integration \
+                            down -v --rmi local --remove-orphans 2>/dev/null || true
                         # Per-run random credentials (never committed)
                         export CI_DB_ROOT_PASSWORD="$(openssl rand -hex 16)"
                         export CI_DB_PASSWORD="$(openssl rand -hex 16)"
@@ -134,6 +134,12 @@ pipeline {
                         bash scripts/integration-smoke-test.sh \
                             http://arcana-ci-go-controller:8090 grpc-layered 240
                         docker network disconnect arcana-ci-go-net $JENKINS_ID 2>/dev/null || true
+                        # tests/integration on the same stack plus PostgreSQL and MongoDB. Same shell as
+                        # `up`: it needs the credentials above. Fails on a failed or a skipped test.
+                        GO_IMAGE=${IMAGE_TAG}:build-${BUILD_NUMBER} \
+                        docker compose -p arcana-ci-go-grpc \
+                            -f deployment/layered/docker-compose-ci-grpc.yml --profile integration \
+                            run --rm -T --build integration-tests
                     '''
             }
             }
@@ -196,8 +202,8 @@ pipeline {
                     sh '''
                         docker network disconnect arcana-ci-go-net $(hostname) 2>/dev/null || true
                         GO_IMAGE=placeholder docker compose -p arcana-ci-go-grpc \
-                            -f deployment/layered/docker-compose-ci-grpc.yml \
-                            down -v --remove-orphans 2>/dev/null || true
+                            -f deployment/layered/docker-compose-ci-grpc.yml --profile integration \
+                            down -v --rmi local --remove-orphans 2>/dev/null || true
                     '''
                 }
             }

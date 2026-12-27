@@ -1,5 +1,6 @@
 # arcana-cloud-go — 3-layer gRPC CI compose
 # Secrets come from env (Jenkinsfile generates random CI_DB_ROOT_PASSWORD / CI_DB_PASSWORD / JWT_SECRET / GRPC_SHARED_SECRET per run).
+# Integration tests (postgres, mongo and the test program): --profile integration run integration-tests
 # Usage: GO_IMAGE=localhost:5000/arcana/go-app:build-N docker compose -p arcana-ci-go-grpc -f docker-compose-ci-grpc.yml up -d
 version: '3.8'
 
@@ -158,6 +159,67 @@ services:
       timeout: 5s
       retries: 12
       start_period: 30s
+    networks:
+      - arcana-ci-go-net
+
+  # ── only with --profile integration ──────────────────────────
+  postgres:
+    image: postgres:19-alpine
+    profiles: [integration]
+    environment:
+      POSTGRES_DB: arcana_test
+      POSTGRES_USER: arcana
+      POSTGRES_PASSWORD: ${CI_DB_PASSWORD:-}
+    mem_limit: 256m
+    healthcheck:
+      # Over TCP: the server that initialises the data directory listens on the socket only.
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "arcana", "-d", "arcana_test"]
+      interval: 2s
+      timeout: 3s
+      retries: 60
+    networks:
+      - arcana-ci-go-net
+
+  mongo:
+    image: mongo:9.0
+    profiles: [integration]
+    command: ["mongod", "--wiredTigerCacheSizeGB", "0.25"]
+    mem_limit: 768m
+    healthcheck:
+      test: ["CMD", "mongosh", "--quiet", "--eval", "db.adminCommand('ping')"]
+      interval: 3s
+      timeout: 5s
+      retries: 40
+    networks:
+      - arcana-ci-go-net
+
+  # tests/integration against the tiers and databases above; a skipped test is a failure.
+  integration-tests:
+    build:
+      context: ../..
+      dockerfile: Dockerfile.ci
+      target: integration-tests
+    profiles: [integration]
+    mem_limit: 256m
+    depends_on:
+      postgres:
+        condition: service_healthy
+      mongo:
+        condition: service_healthy
+      service:
+        condition: service_healthy
+    environment:
+      TEST_REQUIRE_SERVICES: redis,mysql,postgresql,mongodb
+      TEST_REDIS_ADDR: redis:6379
+      TEST_MYSQL_DSN: arcana:${CI_DB_PASSWORD:-}@tcp(mysql:3306)/arcana_cloud?charset=utf8mb4&parseTime=True&loc=Local
+      TEST_POSTGRES_DSN: host=postgres port=5432 user=arcana password=${CI_DB_PASSWORD:-} dbname=arcana_test
+      TEST_MONGO_URI: mongodb://mongo:27017
+      TEST_MONGO_DB: arcana_test
+      TEST_REPOSITORY_GRPC_HOST: repository
+      TEST_REPOSITORY_GRPC_PORT: "9090"
+      TEST_SERVICE_GRPC_HOST: service
+      TEST_SERVICE_GRPC_PORT: "9091"
+      GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:-}
     networks:
       - arcana-ci-go-net
 
