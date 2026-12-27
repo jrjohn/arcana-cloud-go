@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.1](https://github.com/jrjohn/arcana-cloud-go/compare/v1.5.0...v1.5.1) (2026-12-26)
+
+
+### Bug Fixes
+
+* **deps:** update module github.com/gin-gonic/gin to v1.13.0 ([#188](https://github.com/jrjohn/arcana-cloud-go/issues/188)) ([47e5bf9](https://github.com/jrjohn/arcana-cloud-go/commit/47e5bf916299064f11c6eb1a2e41989c3d250a75))
+
 ## [1.5.0](https://github.com/jrjohn/arcana-cloud-go/compare/v1.4.3...v1.5.0) (2026-12-25)
 
 
