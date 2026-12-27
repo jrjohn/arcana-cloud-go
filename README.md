@@ -135,7 +135,7 @@ enforced).
 | **Protocol** | Dual-protocol: HTTP REST (Gin) + gRPC (Protocol Buffers) |
 | **Security** | JWT authentication with access/refresh tokens |
 | **Security** | bcrypt password hashing |
-| **Security** | CORS middleware |
+| **Security** | CORS middleware: only the origins in `ARCANA_SERVER_CORS_ALLOWED_ORIGINS` (comma separated; default none); `*` never allows credentials |
 | **Security** | Request validation via Gin binding tags |
 | **Security** | Rate limiting: per-client-IP token bucket on `/api/v1`, 429 + `Retry-After` over quota; idle client buckets are evicted after `idle_ttl` (default 10m) (`ARCANA_RESILIENCE_RATE_LIMIT_*`) |
 | **Plugins** | Plugin registry REST API (install / enable / disable / uninstall, admin only) |

@@ -31,6 +31,7 @@ func testEngine(t *testing.T, obs config.ObservabilityConfig) *gin.Engine {
 	t.Cleanup(func() { _ = mp.Shutdown(context.Background()) })
 	return provideGinEngine(EngineDeps{
 		App:        &config.AppConfig{Name: "test"},
+		Server:     &config.ServerConfig{CORSAllowedOrigins: []string{"https://app.example.com"}},
 		Resilience: &config.ResilienceConfig{},
 		Obs:        &obs,
 		Metrics:    mp,
@@ -65,6 +66,25 @@ func TestHealthProbes_ServedByProductionEngine(t *testing.T) {
 		}
 		if rec.Header().Get("X-Request-ID") == "" {
 			t.Fatalf("%s: request-id middleware not applied", path)
+		}
+	}
+}
+
+// The configured origins reach the CORS middleware of the production engine.
+func TestCORS_ConfiguredOriginsOnly(t *testing.T) {
+	router := testEngine(t, config.ObservabilityConfig{})
+	registerHealthRoutes(router)
+
+	for origin, want := range map[string]string{
+		"https://app.example.com":  "https://app.example.com",
+		"https://evil.example.net": "",
+	} {
+		rec := httptest.NewRecorder()
+		req := httptest.NewRequest(http.MethodGet, "/health", nil)
+		req.Header.Set("Origin", origin)
+		router.ServeHTTP(rec, req)
+		if got := rec.Header().Get("Access-Control-Allow-Origin"); got != want {
+			t.Errorf("origin %s: Allow-Origin = %q, want %q", origin, got, want)
 		}
 	}
 }

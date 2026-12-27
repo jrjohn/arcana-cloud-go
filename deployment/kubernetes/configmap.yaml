@@ -11,6 +11,8 @@ data:
   ARCANA_APP_DEBUG: "false"
   ARCANA_SERVER_HOST: "0.0.0.0"
   ARCANA_SERVER_PORT: "8080"
+  # Browser origins that may call the API, comma separated (empty: none)
+  ARCANA_SERVER_CORS_ALLOWED_ORIGINS: ""
   ARCANA_GRPC_HOST: "0.0.0.0"
   ARCANA_GRPC_PORT: "9090"
   ARCANA_DATABASE_DRIVER: "mysql"

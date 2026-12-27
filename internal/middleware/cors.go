@@ -1,6 +1,8 @@
 package middleware
 
 import (
+	"net/http"
+	"slices"
 	"strconv"
 	"time"
 
@@ -9,6 +11,8 @@ import (
 
 // CORSConfig holds CORS configuration
 type CORSConfig struct {
+	// AllowOrigins lists exact origins ("https://app.example.com"). "*" allows any
+	// origin, but then no response allows credentials.
 	AllowOrigins     []string
 	AllowMethods     []string
 	AllowHeaders     []string
@@ -17,10 +21,11 @@ type CORSConfig struct {
 	MaxAge           time.Duration
 }
 
-// DefaultCORSConfig returns the default CORS configuration
-func DefaultCORSConfig() CORSConfig {
+// DefaultCORSConfig returns the CORS configuration for the given origins.
+// Without any, no other origin can read a response.
+func DefaultCORSConfig(allowOrigins ...string) CORSConfig {
 	return CORSConfig{
-		AllowOrigins: []string{"*"},
+		AllowOrigins: allowOrigins,
 		AllowMethods: []string{
 			"GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS", "HEAD",
 		},
@@ -36,17 +41,33 @@ func DefaultCORSConfig() CORSConfig {
 	}
 }
 
-// resolveAllowedOrigin returns the origin to reflect, or "" if origin is not allowed
+const anyOrigin = "*"
+
+// resolveAllowedOrigin returns the Access-Control-Allow-Origin value, or "" if origin is not
+// allowed. A wildcard is answered with a literal "*", never with the caller's origin: browsers
+// refuse credentials for "*", but accept them for a reflected origin.
 func resolveAllowedOrigin(origin string, allowOrigins []string) string {
-	for _, o := range allowOrigins {
-		if o == "*" || o == origin {
-			return origin
-		}
+	if origin == "" {
+		return ""
 	}
-	if len(allowOrigins) > 0 && allowOrigins[0] == "*" {
-		return "*"
+	if slices.Contains(allowOrigins, origin) {
+		return origin
+	}
+	if slices.Contains(allowOrigins, anyOrigin) {
+		return anyOrigin
 	}
 	return ""
+}
+
+// applyOriginHeaders tells the browser whether this origin may read the response
+func applyOriginHeaders(c *gin.Context, cfg CORSConfig, allowOrigin string) {
+	c.Header("Access-Control-Allow-Origin", allowOrigin)
+	if cfg.AllowCredentials && allowOrigin != anyOrigin {
+		c.Header("Access-Control-Allow-Credentials", "true")
+	}
+	if len(cfg.ExposeHeaders) > 0 {
+		c.Header("Access-Control-Expose-Headers", joinStrings(cfg.ExposeHeaders))
+	}
 }
 
 // applyPreflightHeaders sets the CORS preflight response headers
@@ -54,29 +75,25 @@ func applyPreflightHeaders(c *gin.Context, cfg CORSConfig) {
 	c.Header("Access-Control-Allow-Methods", joinStrings(cfg.AllowMethods))
 	c.Header("Access-Control-Allow-Headers", joinStrings(cfg.AllowHeaders))
 	c.Header("Access-Control-Max-Age", formatMaxAge(cfg.MaxAge))
-	c.AbortWithStatus(204)
 }
 
 // CORS returns a CORS middleware with the given configuration
 func CORS(config CORSConfig) gin.HandlerFunc {
 	return func(c *gin.Context) {
-		origin := c.Request.Header.Get("Origin")
-		allowOrigin := resolveAllowedOrigin(origin, config.AllowOrigins)
+		allowOrigin := resolveAllowedOrigin(c.Request.Header.Get("Origin"), config.AllowOrigins)
+		preflight := c.Request.Method == http.MethodOptions
 
+		// The answer depends on the caller's origin, so a shared cache must not mix them up
+		c.Writer.Header().Add("Vary", "Origin")
 		if allowOrigin != "" {
-			c.Header("Access-Control-Allow-Origin", allowOrigin)
+			applyOriginHeaders(c, config, allowOrigin)
+			if preflight {
+				applyPreflightHeaders(c, config)
+			}
 		}
-		if config.AllowCredentials {
-			c.Header("Access-Control-Allow-Credentials", "true")
-		}
-
-		if c.Request.Method == "OPTIONS" {
-			applyPreflightHeaders(c, config)
+		if preflight {
+			c.AbortWithStatus(http.StatusNoContent)
 			return
-		}
-
-		if len(config.ExposeHeaders) > 0 {
-			c.Header("Access-Control-Expose-Headers", joinStrings(config.ExposeHeaders))
 		}
 
 		c.Next()
