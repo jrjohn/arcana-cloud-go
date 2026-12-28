@@ -200,9 +200,15 @@ make dev
 
 ### Docker Deployments
 
+Both files need two secrets of at least 32 characters, without defaults. They use the same ports and container names: stop one
+before you start the other.
+
 ```bash
-# Monolithic mode
+export JWT_SECRET=$(openssl rand -hex 32) GRPC_SHARED_SECRET=$(openssl rand -hex 32)
+
+# Monolithic mode: http://localhost:8080/health
 docker compose -f deployment/docker/docker-compose.yaml up -d
+docker compose -f deployment/docker/docker-compose.yaml down
 
 # Layered microservices mode
 docker compose -f deployment/docker/docker-compose.layered.yaml up -d

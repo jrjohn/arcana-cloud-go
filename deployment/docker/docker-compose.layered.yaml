@@ -58,6 +58,11 @@ services:
       ARCANA_GRPC_PORT: 9090
     expose:
       - "9090"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     depends_on:
       mysql:
         condition: service_healthy
@@ -73,6 +78,10 @@ services:
     restart: unless-stopped
     environment:
       ARCANA_APP_ENVIRONMENT: production
+      # every layer opens the database and Redis at the start
+      ARCANA_DATABASE_HOST: mysql
+      ARCANA_DATABASE_USER: arcana
+      ARCANA_DATABASE_PASSWORD: ${MYSQL_PASSWORD:-arcanapassword}
       ARCANA_REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (>=32 chars)}
       ARCANA_DEPLOYMENT_MODE: layered
@@ -84,8 +93,14 @@ services:
       REPOSITORY_GRPC_PORT: 9090
     expose:
       - "9091"
+    healthcheck:
+      test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 12
     depends_on:
-      - repository-layer
+      repository-layer:
+        condition: service_healthy
 
   # Controller Layer
   controller-layer:
@@ -96,6 +111,11 @@ services:
     restart: unless-stopped
     environment:
       ARCANA_APP_ENVIRONMENT: production
+      # every layer opens the database and Redis at the start
+      ARCANA_DATABASE_HOST: mysql
+      ARCANA_DATABASE_USER: arcana
+      ARCANA_DATABASE_PASSWORD: ${MYSQL_PASSWORD:-arcanapassword}
+      ARCANA_REDIS_HOST: redis
       JWT_SECRET: ${JWT_SECRET:?JWT_SECRET must be set (>=32 chars)}
       ARCANA_DEPLOYMENT_MODE: layered
       ARCANA_DEPLOYMENT_LAYER: controller
@@ -107,7 +127,8 @@ services:
     ports:
       - "8080:8080"
     depends_on:
-      - service-layer
+      service-layer:
+        condition: service_healthy
     healthcheck:
       test: ["CMD", "wget", "--no-verbose", "--tries=1", "--spider", "http://localhost:8080/health"]
       interval: 30s
