@@ -75,9 +75,11 @@ pipeline {
                     # Branch in the name: BUILD_NUMBER restarts at 1 on every branch, so concurrent builds of
                     # two branches shared this name and one's `docker rm -f` removed the other's container.
                     COV_CTR="go-cov-tmp-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
+                    trap 'docker rm -fv "$COV_CTR" >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
                     docker create --name "$COV_CTR" ${IMAGE_TAG}:${VERSION}
                     docker cp "$COV_CTR":/tmp/coverage.out coverage.out || true
-                    docker rm "$COV_CTR" || true
+                    docker rm -fv "$COV_CTR" || true
                 '''
             }
         }
@@ -158,6 +160,8 @@ pipeline {
                         SFX=$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')
                         ZAP="arcana-dast-zap-$SFX"; SQ="arcana-dast-sq-$SFX"
                         trap 'docker rm -fv "$ZAP" "$SQ" >/dev/null 2>&1 || true' EXIT
+                        # sh skips the EXIT trap when Jenkins stops the step (abort, timeout): make TERM a normal exit
+                        trap 'exit 143' TERM INT HUP
                         docker rm -fv "$ZAP" "$SQ" >/dev/null 2>&1 || true
                         NET=arcana-ci-go-net
                         TARGET=http://arcana-ci-go-controller:8090
@@ -281,6 +285,7 @@ pipeline {
                     def sqRc = sh(returnStatus: true, script: """
                         SQ="arcana-safe-qube-\$(printf '%s' "\${BRANCH_NAME}-\${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
                         trap 'docker rm -fv "\$SQ" >/dev/null 2>&1 || true' EXIT
+                        trap 'exit 143' TERM INT HUP
                         docker rm -fv "\$SQ" 2>/dev/null || true
                         # Pinned in tools/safe-qube.version; NO :latest fallback (an unpinned image would
                         # change the verdict without a commit here).
@@ -330,7 +335,9 @@ pipeline {
                     # at once used the same name and one's `docker rm -f` deleted the other's container
                     # (arcana-ios PR-14/PR-15, 2026-09-30: "destination ...:/src must be a directory").
                     AQ="arcana-arch-qube-go-$(printf '%s' "${BRANCH_NAME}-${BUILD_NUMBER}" | tr -c 'A-Za-z0-9_.-' '-')"
-                    docker rm -f "$AQ" 2>/dev/null || true
+                    trap 'docker rm -fv "$AQ" >/dev/null 2>&1 || true' EXIT
+                    trap 'exit 143' TERM INT HUP
+                    docker rm -fv "$AQ" 2>/dev/null || true
                     # Version pinned in tools/arch-qube.version (shared with tools/arch-check.sh).
                     # ghcr.io first (public, multi-arch), then arcana.boo. NO :latest fallback:
                     # an unpinned image changes the verdict without a commit in this repo.
@@ -354,7 +361,7 @@ pipeline {
                     set -e
                     mkdir -p arch-qube-reports
                     docker cp "$AQ":/output/. arch-qube-reports/ 2>/dev/null || true
-                    docker rm -f "$AQ" 2>/dev/null || true
+                    docker rm -fv "$AQ" 2>/dev/null || true
                     exit $AQ_RC
                 '''
             }
@@ -407,7 +414,8 @@ pipeline {
                                 echo "signing $REF"
                                 # cosign image is distroless (no shell) and this DinD agent has no
                                 # workspace bind mounts: ship the key in as a tar via docker cp.
-                                KD=$(mktemp -d); trap 'rm -rf "$KD"' EXIT
+                                KD=$(mktemp -d); C=; trap 'rm -rf "$KD"; [ -z "$C" ] || docker rm -fv "$C" >/dev/null 2>&1 || true' EXIT
+                                trap 'exit 143' TERM INT HUP
                                 mkdir "$KD/k"; cp "$COSIGN_KEY_FILE" "$KD/k/cosign.key"; chmod 755 "$KD/k"; chmod 644 "$KD/k/cosign.key"
                                 cp deployment/cosign.pub "$KD/k/cosign.pub"; chmod 644 "$KD/k/cosign.pub"
                                 cosign() {
