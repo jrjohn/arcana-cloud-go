@@ -1,7 +1,7 @@
 # Arcana Cloud Go: Enterprise Go Microservices Platform
 
 [![Go Version](.github/badges/go-1-26-00add8-8aa0b6a6.svg)](https://go.dev/)
-[![gRPC](.github/badges/grpc-1-85-244c5a-a6c77edc.svg)](https://grpc.io/)
+[![gRPC](.github/badges/grpc-1-86-plus-244c5a-7c5f5499.svg)](https://grpc.io/)
 ![License](.github/badges/license-mit-blue-svg-fd43213b.svg)
 
 <!-- agent-managed badges START -->
