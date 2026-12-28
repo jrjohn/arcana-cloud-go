@@ -2,6 +2,7 @@ package repository
 
 import (
 	"context"
+	"time"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
 )
@@ -53,6 +54,9 @@ type RefreshTokenRepository interface {
 	// RevokeAllByUserID revokes all refresh tokens for a user
 	RevokeAllByUserID(ctx context.Context, userID uint) error
 
-	// DeleteExpired removes all expired tokens
-	DeleteExpired(ctx context.Context) error
+	// DeleteExpired removes the tokens that expired before the given time and returns how many
+	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
+
+	// CountExpired returns how many tokens DeleteExpired would remove
+	CountExpired(ctx context.Context, before time.Time) (int64, error)
 }

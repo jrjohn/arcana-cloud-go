@@ -149,9 +149,14 @@ func (m *MockRefreshTokenDAO) RevokeAllByUserID(ctx context.Context, userID uint
 	return args.Error(0)
 }
 
-func (m *MockRefreshTokenDAO) DeleteExpired(ctx context.Context) error {
-	args := m.Called(ctx)
-	return args.Error(0)
+func (m *MockRefreshTokenDAO) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
+	args := m.Called(ctx, before)
+	return args.Get(0).(int64), args.Error(1)
+}
+
+func (m *MockRefreshTokenDAO) CountExpired(ctx context.Context, before time.Time) (int64, error) {
+	args := m.Called(ctx, before)
+	return args.Get(0).(int64), args.Error(1)
 }
 
 // MockPluginDAO is a mock implementation of dao.PluginDAO
@@ -464,14 +469,20 @@ func TestRefreshTokenRepository(t *testing.T) {
 		mockDAO.AssertExpectations(t)
 	})
 
-	t.Run("DeleteExpired", func(t *testing.T) {
+	t.Run("DeleteExpired and CountExpired", func(t *testing.T) {
 		mockDAO := new(MockRefreshTokenDAO)
 		repo := NewRefreshTokenRepository(mockDAO)
+		before := time.Now()
 
-		mockDAO.On("DeleteExpired", ctx).Return(nil)
+		mockDAO.On("DeleteExpired", ctx, before).Return(int64(2), nil)
+		mockDAO.On("CountExpired", ctx, before).Return(int64(3), nil)
 
-		err := repo.DeleteExpired(ctx)
+		deleted, err := repo.DeleteExpired(ctx, before)
 		assert.NoError(t, err)
+		assert.Equal(t, int64(2), deleted)
+		counted, err := repo.CountExpired(ctx, before)
+		assert.NoError(t, err)
+		assert.Equal(t, int64(3), counted)
 		mockDAO.AssertExpectations(t)
 	})
 }

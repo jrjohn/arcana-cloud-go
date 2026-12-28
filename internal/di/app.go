@@ -5,6 +5,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
+	serviceimpl "github.com/jrjohn/arcana-cloud-go/internal/domain/service/impl"
 )
 
 const bannerSeparator = "==========================================="
@@ -27,6 +28,17 @@ var AppModule = fx.Options(
 	HTTPServerModule,
 	GRPCServerModule,
 	GRPCLayeredModule, // Layered gRPC architecture
+)
+
+// WorkerModule is what the stand-alone worker (cmd/worker) needs from the application: the
+// configuration, the connections and the services its jobs call.
+var WorkerModule = fx.Options(
+	ConfigModule,
+	LoggerModule,
+	DatabaseModule,
+	DAOModule,
+	RepositoryModule,
+	fx.Provide(serviceimpl.NewMaintenanceService, provideRedisClient, provideReadinessChecks),
 )
 
 // PrintBanner prints the application startup banner

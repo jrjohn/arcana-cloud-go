@@ -169,9 +169,16 @@ func (d *refreshTokenDAO) RevokeAllByUserID(ctx context.Context, userID uint) er
 	return d.updateMany(ctx, filter, update)
 }
 
-// DeleteExpired removes all expired tokens from the database.
-func (d *refreshTokenDAO) DeleteExpired(ctx context.Context) error {
-	now := time.Now()
-	filter := bson.M{"expires_at": bson.M{"$lt": now}}
-	return d.deleteMany(ctx, filter)
+func expiredBefore(before time.Time) bson.M {
+	return bson.M{"expires_at": bson.M{"$lt": before}}
+}
+
+// DeleteExpired removes the tokens that expired before the given time.
+func (d *refreshTokenDAO) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
+	return d.deleteMany(ctx, expiredBefore(before))
+}
+
+// CountExpired returns how many tokens DeleteExpired would remove.
+func (d *refreshTokenDAO) CountExpired(ctx context.Context, before time.Time) (int64, error) {
+	return d.collection.CountDocuments(ctx, expiredBefore(before))
 }

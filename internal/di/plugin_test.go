@@ -77,6 +77,11 @@ type testServer struct {
 // services are replaced: SQLite for MySQL, and a Redis client without a server.
 func bootServer(t *testing.T, env map[string]string) *testServer {
 	t.Helper()
+	return bootServerWith(t, redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", MaxRetries: -1}), env)
+}
+
+func bootServerWith(t *testing.T, redisClient *redis.Client, env map[string]string) *testServer {
+	t.Helper()
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)
@@ -111,7 +116,7 @@ func bootServer(t *testing.T, env map[string]string) *testServer {
 		fx.Replace(
 			zap.New(core),
 			&SQLDatabase{DB: db},
-			redis.NewClient(&redis.Options{Addr: "127.0.0.1:1", MaxRetries: -1}),
+			redisClient,
 		),
 		fx.Populate(&s.jwt, &s.pm),
 	)

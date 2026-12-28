@@ -22,20 +22,22 @@ func TestServer_RoutesCheckTheCaller(t *testing.T) {
 		{http.MethodPut, "/api/v1/users/me/password"},
 		{http.MethodGet, "/api/v1/users/1"},
 		{http.MethodGet, "/api/v1/users/username/alice"},
-		{http.MethodPost, "/api/v1/jobs"},
-		{http.MethodGet, "/api/v1/jobs/1"},
-		{http.MethodDelete, "/api/v1/jobs/1"},
-		{http.MethodPost, "/api/v1/jobs/1/retry"},
-		{http.MethodGet, "/api/v1/jobs/dlq"},
-		{http.MethodPost, "/api/v1/jobs/dlq/1/retry"},
-		{http.MethodGet, "/api/v1/jobs/scheduled"},
 		{http.MethodPost, "/api/v1/ssr/react/Page"},
 		{http.MethodPost, "/api/v1/ssr/angular/Page"},
 	}
 	admin := [][2]string{
 		{http.MethodGet, "/api/v1/users"},
 		{http.MethodDelete, "/api/v1/users/1"},
+		{http.MethodGet, "/api/v1/jobs/queues"},
+		{http.MethodGet, "/api/v1/jobs/dashboard"},
+		{http.MethodPost, "/api/v1/jobs"},
+		{http.MethodGet, "/api/v1/jobs/1"},
+		{http.MethodDelete, "/api/v1/jobs/1"},
+		{http.MethodPost, "/api/v1/jobs/1/retry"},
+		{http.MethodGet, "/api/v1/jobs/dlq"},
+		{http.MethodPost, "/api/v1/jobs/dlq/1/retry"},
 		{http.MethodDelete, "/api/v1/jobs/dlq"},
+		{http.MethodGet, "/api/v1/jobs/scheduled"},
 		{http.MethodPost, "/api/v1/ssr/cache/clear"},
 		{http.MethodGet, "/api/v1/plugins"},
 		{http.MethodGet, "/api/v1/plugins/key"},
@@ -53,6 +55,7 @@ func TestServer_RoutesCheckTheCaller(t *testing.T) {
 	// Control: the same routes let an administrator in.
 	s.wantStatus(http.MethodPost, "/api/v1/ssr/cache/clear", s.token(entity.RoleAdmin), http.StatusOK)
 	s.wantStatus(http.MethodGet, "/api/v1/users", s.token(entity.RoleAdmin), http.StatusOK)
+	s.wantStatus(http.MethodGet, "/api/v1/jobs/scheduled", s.token(entity.RoleAdmin), http.StatusOK)
 }
 
 // The API of the running server is limited per client; probes are not.

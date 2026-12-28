@@ -2,6 +2,7 @@ package dao
 
 import (
 	"context"
+	"time"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
 )
@@ -22,7 +23,10 @@ type RefreshTokenDAO interface {
 	// This is useful for logout-from-all-devices functionality.
 	RevokeAllByUserID(ctx context.Context, userID uint) error
 
-	// DeleteExpired removes all expired tokens from the database.
-	// This is typically called by a cleanup job.
-	DeleteExpired(ctx context.Context) error
+	// DeleteExpired removes the tokens that expired before the given time, for good, and returns
+	// how many. The daily cleanup job calls it.
+	DeleteExpired(ctx context.Context, before time.Time) (int64, error)
+
+	// CountExpired returns how many tokens DeleteExpired would remove.
+	CountExpired(ctx context.Context, before time.Time) (int64, error)
 }

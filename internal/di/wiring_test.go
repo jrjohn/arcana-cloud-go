@@ -18,10 +18,15 @@ import (
 
 	"github.com/jrjohn/arcana-cloud-go/api/proto/pb"
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
+	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
+	"github.com/jrjohn/arcana-cloud-go/internal/domain/repository"
+	serviceimpl "github.com/jrjohn/arcana-cloud-go/internal/domain/service/impl"
+	"github.com/jrjohn/arcana-cloud-go/internal/health"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs/handler"
 	"github.com/jrjohn/arcana-cloud-go/internal/jobs/scheduler"
 	"github.com/jrjohn/arcana-cloud-go/internal/testutil"
+	"github.com/jrjohn/arcana-cloud-go/internal/testutil/mocks"
 )
 
 // The parts have their own tests. These check that the server connects them.
@@ -32,13 +37,15 @@ func TestJobs_WorkersAndSchedulerStartWithTheServer(t *testing.T) {
 	testutil.SkipIfNoRedis(t)
 	client := testutil.NewTestRedisClient(t, testutil.DefaultTestConfig())
 
+	tokens := mocks.NewMockRefreshTokenRepository()
 	var service jobs.Service
 	var sched *scheduler.Scheduler
 	app := fxtest.New(t, fx.NopLogger,
 		fx.Supply(client),
+		fx.Provide(func() repository.RefreshTokenRepository { return tokens }, serviceimpl.NewMaintenanceService),
 		fx.Provide(zap.NewNop, provideJobQueue, provideLockManager, provideWorkerPool, provideScheduler,
 			provideJobService, provideHandlerRegistry),
-		fx.Invoke(registerDefaultHandlers, startJobWorkers),
+		fx.Invoke(RegisterJobHandlers, RegisterScheduledJobs, startJobWorkers),
 		fx.Populate(&service, &sched),
 	)
 	app.RequireStart()
@@ -53,13 +60,36 @@ func TestJobs_WorkersAndSchedulerStartWithTheServer(t *testing.T) {
 		job, err := service.GetJob(ctx, id)
 		return err == nil && job.Status == jobs.JobStatusCompleted
 	}, "the queued job is processed")
+
+	// The daily clean-up really deletes: what expired 31 days ago goes, what expired 29 days ago stays.
+	day := 24 * time.Hour
+	tokens.AddToken(&entity.RefreshToken{ID: 1, Token: "old", ExpiresAt: time.Now().Add(-31 * day)})
+	tokens.AddToken(&entity.RefreshToken{ID: 2, Token: "recent", ExpiresAt: time.Now().Add(-29 * day)})
+	tokens.AddToken(&entity.RefreshToken{ID: 3, Token: "valid", ExpiresAt: time.Now().Add(day)})
+	for _, job := range sched.ListScheduledJobs() {
+		if job.Name != "daily-token-cleanup" {
+			continue
+		}
+		if _, err := service.Enqueue(ctx, job.JobType, job.Payload); err != nil {
+			t.Fatal(err)
+		}
+	}
+	testutil.WaitForCondition(t, 10*time.Second, func() bool {
+		old, _ := tokens.GetByToken(ctx, "old")
+		return old == nil
+	}, "the token that expired long ago is deleted")
+	for _, name := range []string{"recent", "valid"} {
+		if kept, _ := tokens.GetByToken(ctx, name); kept == nil {
+			t.Errorf("token %q was deleted", name)
+		}
+	}
 	testutil.WaitForCondition(t, 10*time.Second, sched.IsLeader, "the scheduler runs and leads")
 }
 
 // Every answer of the server's engine carries the CORS headers, a preflight request included.
 func TestCORS_AppliedByProductionEngine(t *testing.T) {
 	router := testEngine(t, config.ObservabilityConfig{})
-	registerHealthRoutes(router)
+	registerHealthRoutes(router, health.Checks{})
 
 	for method, want := range map[string]int{http.MethodGet: http.StatusOK, http.MethodOptions: http.StatusNoContent} {
 		request := httptest.NewRequest(method, "/health", nil)

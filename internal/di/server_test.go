@@ -17,6 +17,7 @@ import (
 	"go.uber.org/zap"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
+	"github.com/jrjohn/arcana-cloud-go/internal/health"
 	"github.com/jrjohn/arcana-cloud-go/internal/observability"
 )
 
@@ -51,11 +52,12 @@ func get(r http.Handler, path string) *httptest.ResponseRecorder {
 // and the routes the k8s manifests hit are exercised together.
 func TestHealthProbes_ServedByProductionEngine(t *testing.T) {
 	router := testEngine(t, config.ObservabilityConfig{})
-	registerHealthRoutes(router)
+	registerHealthRoutes(router, health.Checks{})
 
 	for path, want := range map[string]string{
-		"/health": `{"status":"healthy"}`,
-		"/ready":  `{"status":"ready"}`,
+		"/health":      `{"status":"healthy"}`,
+		"/health/live": `{"status":"healthy"}`,
+		"/ready":       `{"status":"ready","checks":{}}` + "\n",
 	} {
 		rec := get(router, path)
 		if rec.Code != http.StatusOK {
@@ -73,7 +75,7 @@ func TestHealthProbes_ServedByProductionEngine(t *testing.T) {
 // The configured origins reach the CORS middleware of the production engine.
 func TestCORS_ConfiguredOriginsOnly(t *testing.T) {
 	router := testEngine(t, config.ObservabilityConfig{})
-	registerHealthRoutes(router)
+	registerHealthRoutes(router, health.Checks{})
 
 	for origin, want := range map[string]string{
 		"https://app.example.com":  "https://app.example.com",
@@ -93,7 +95,7 @@ func TestCORS_ConfiguredOriginsOnly(t *testing.T) {
 // on /metrics for that route.
 func TestMetrics_RequestIncrementsCounter(t *testing.T) {
 	router := testEngine(t, config.ObservabilityConfig{MetricsEnabled: true, MetricsPath: "/metrics"})
-	registerHealthRoutes(router)
+	registerHealthRoutes(router, health.Checks{})
 
 	want := `http_route="/health"`
 	if body := get(router, "/metrics").Body.String(); strings.Contains(body, want) {
@@ -133,7 +135,7 @@ func TestTracing_RequestProducesSpan(t *testing.T) {
 	t.Cleanup(func() { otel.SetTracerProvider(prev) })
 
 	router := testEngine(t, config.ObservabilityConfig{})
-	registerHealthRoutes(router)
+	registerHealthRoutes(router, health.Checks{})
 	get(router, "/health")
 
 	spans := rec.Ended()

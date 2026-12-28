@@ -142,8 +142,9 @@ enforced).
 | **Plugins** | Go native `.so` plugins: started at boot with their routes, middleware and event listeners mounted, stopped on graceful shutdown. Off by default and only in the opt-in image (`Dockerfile.plugins`) or another cgo build; they run in the server process **without a sandbox** ([Native plugins](#native-plugins)) |
 | **Plugins** | Plugin hot reload — Experimental: not implemented, Go cannot unload a plugin; `plugin.hot_reload` only logs a warning |
 | **Jobs** | Background workers, Redis-backed queues, distributed locking, scheduling |
+| **Jobs** | Daily clean-up: deletes refresh tokens that expired more than 30 days ago |
 | **Observability** | Structured logging (zap) |
-| **Observability** | Health probes `/health` and `/ready` |
+| **Observability** | Health probes `/health` and `/ready`: liveness, and readiness with database and Redis |
 | **Observability** | Request ID tracing (`X-Request-ID`) |
 | **Observability** | Prometheus metrics at `/metrics` (`http_requests_total`, `http_request_duration_seconds` per route) |
 | **Observability** | OpenTelemetry tracing: HTTP server spans + inter-layer gRPC client/server spans with context propagation; off by default (`ARCANA_OBSERVABILITY_TRACING_ENABLED=true`, OTLP exporter) |
@@ -244,6 +245,33 @@ kubectl apply -k deployment/kubernetes/layered/
 
 All `/api/v1/plugins` endpoints above need the admin role. They change the registry and the
 plugin files; running plugins change at the next server start.
+
+### Jobs
+
+| Method | Endpoint | Description |
+|--------|----------|-------------|
+| GET | `/api/v1/jobs/dashboard`, `/api/v1/jobs/queues` | Queue statistics |
+| POST | `/api/v1/jobs` | Enqueue a job |
+| GET, DELETE | `/api/v1/jobs/:id` | Get or cancel a job |
+| POST | `/api/v1/jobs/:id/retry` | Retry a failed job |
+| GET, DELETE | `/api/v1/jobs/dlq` | List or purge the dead letter queue |
+| POST | `/api/v1/jobs/dlq/:id/retry` | Retry a job from the dead letter queue |
+| GET | `/api/v1/jobs/scheduled` | Scheduled jobs |
+
+All of them need the admin role. A `cleanup` job (`{"type":"expired_tokens","older_than_days":30}`)
+deletes refresh tokens that expired longer ago than that; without an age it is 30 days, and
+`"dry_run":true` only counts. The other job types (`email`, `webhook`, `notification`, `report`,
+`sync`) are placeholders that write a log entry.
+
+### Health
+
+| Endpoint | Answer |
+|----------|--------|
+| `/health`, `/health/live` | 200 while the process runs |
+| `/ready` | 200 while the database and Redis answer, otherwise 503 with the one that is down |
+
+`/ready` answers within 2 seconds, so give a probe `timeoutSeconds: 3` or more. Each layer checks its
+own connections, not the next layer.
 
 ## Native plugins
 
@@ -373,6 +401,13 @@ arcana-cloud-go/
 # and are skipped without one.
 make test
 
+# All tests, with the databases in Docker (starts and removes them)
+make test-ci
+
+# Only start or remove the databases, to run single tests
+make test-env-up
+make test-env-down
+
 # Integration tests in Docker: the DAOs on MySQL, PostgreSQL and MongoDB, the job system on
 # Redis, and the layered gRPC tiers
 make test-integration
@@ -381,7 +416,7 @@ make test-integration
 ### Test Summary
 
 Measured 2026-12-28 with the CI command (`Dockerfile.ci` tester stage, which starts a Redis):
-**877 top-level tests passed, 0 skipped**, statement coverage **51.7%** (`go tool cover`). The
+**885 top-level tests passed, 0 skipped**, statement coverage **52.4%** (`go tool cover`). The
 integration tests (`-tags integration`, `tests/integration/`) are not part of that count; Jenkins runs
 them in the "Layered gRPC" stage. In CI a skipped test fails the build (`scripts/ci-test.sh`).
 

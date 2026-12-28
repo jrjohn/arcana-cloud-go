@@ -51,18 +51,29 @@ func setupAuthMiddleware(t *testing.T, jwtProvider *security.JWTProvider, securi
 // Auth Controller Tests
 func TestNewAuthController(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
+	securityService, jwtProvider := setupSecurityService(t)
 
-	controller := NewAuthController(authService, securityService, nil)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 	if controller == nil {
 		t.Fatal("NewAuthController() returned nil")
 	}
 }
 
+// Without the middleware /auth/logout-all could not check the caller.
+func TestNewAuthController_NeedsMiddleware(t *testing.T) {
+	defer func() {
+		if recover() == nil {
+			t.Error("NewAuthController() accepted a nil auth middleware")
+		}
+	}()
+	securityService, _ := setupSecurityService(t)
+	NewAuthController(mocks.NewMockAuthService(), securityService, nil)
+}
+
 func TestAuthController_Register_Success(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/register", controller.Register)
@@ -81,8 +92,8 @@ func TestAuthController_Register_Success(t *testing.T) {
 
 func TestAuthController_Register_ValidationError(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/register", controller.Register)
@@ -104,8 +115,8 @@ func TestAuthController_Register_UserExists(t *testing.T) {
 	authService.RegisterFunc = func(_ context.Context, _ *request.RegisterRequest) (*response.AuthResponse, error) {
 		return nil, service.ErrUserAlreadyExists
 	}
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/register", controller.Register)
@@ -127,8 +138,8 @@ func TestAuthController_Register_InternalError(t *testing.T) {
 	authService.RegisterFunc = func(_ context.Context, _ *request.RegisterRequest) (*response.AuthResponse, error) {
 		return nil, errors.New("internal error")
 	}
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/register", controller.Register)
@@ -147,8 +158,8 @@ func TestAuthController_Register_InternalError(t *testing.T) {
 
 func TestAuthController_Login_Success(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/login", controller.Login)
@@ -170,8 +181,8 @@ func TestAuthController_Login_InvalidCredentials(t *testing.T) {
 	authService.LoginFunc = func(_ context.Context, _ *request.LoginRequest) (*response.AuthResponse, error) {
 		return nil, service.ErrInvalidCredentials
 	}
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/login", controller.Login)
@@ -193,8 +204,8 @@ func TestAuthController_Login_UserInactive(t *testing.T) {
 	authService.LoginFunc = func(_ context.Context, _ *request.LoginRequest) (*response.AuthResponse, error) {
 		return nil, service.ErrUserInactive
 	}
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/login", controller.Login)
@@ -213,8 +224,8 @@ func TestAuthController_Login_UserInactive(t *testing.T) {
 
 func TestAuthController_Login_ValidationError(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/login", controller.Login)
@@ -236,8 +247,8 @@ func TestAuthController_Login_InternalError(t *testing.T) {
 	authService.LoginFunc = func(_ context.Context, _ *request.LoginRequest) (*response.AuthResponse, error) {
 		return nil, errors.New("internal error")
 	}
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/login", controller.Login)
@@ -256,8 +267,8 @@ func TestAuthController_Login_InternalError(t *testing.T) {
 
 func TestAuthController_RefreshToken_Success(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/refresh", controller.RefreshToken)
@@ -279,8 +290,8 @@ func TestAuthController_RefreshToken_InvalidToken(t *testing.T) {
 	authService.RefreshTokenFunc = func(_ context.Context, _ *request.RefreshTokenRequest) (*response.AuthResponse, error) {
 		return nil, service.ErrInvalidToken
 	}
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/refresh", controller.RefreshToken)
@@ -299,8 +310,8 @@ func TestAuthController_RefreshToken_InvalidToken(t *testing.T) {
 
 func TestAuthController_RefreshToken_ValidationError(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/refresh", controller.RefreshToken)
@@ -322,8 +333,8 @@ func TestAuthController_RefreshToken_InternalError(t *testing.T) {
 	authService.RefreshTokenFunc = func(_ context.Context, _ *request.RefreshTokenRequest) (*response.AuthResponse, error) {
 		return nil, errors.New("internal error")
 	}
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/refresh", controller.RefreshToken)
@@ -342,8 +353,8 @@ func TestAuthController_RefreshToken_InternalError(t *testing.T) {
 
 func TestAuthController_Logout(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/logout", controller.Logout)
@@ -361,8 +372,8 @@ func TestAuthController_Logout(t *testing.T) {
 
 func TestAuthController_Logout_NoToken(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/logout", controller.Logout)
@@ -379,8 +390,8 @@ func TestAuthController_Logout_NoToken(t *testing.T) {
 
 func TestAuthController_LogoutAll(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	router.POST("/auth/logout-all", func(c *gin.Context) {
@@ -401,8 +412,8 @@ func TestAuthController_LogoutAll(t *testing.T) {
 
 func TestAuthController_RegisterRoutes(t *testing.T) {
 	authService := mocks.NewMockAuthService()
-	securityService, _ := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, nil)
+	securityService, jwtProvider := setupSecurityService(t)
+	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
 
 	router := setupTestRouter()
 	controller.RegisterRoutes(router.Group("/api/v1"))

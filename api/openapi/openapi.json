@@ -1184,6 +1184,11 @@
                         "description": "OK"
                     }
                 },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "summary": "Get jobs dashboard",
                 "tags": [
                     "Jobs"
@@ -1335,6 +1340,11 @@
                         "description": "OK"
                     }
                 },
+                "security": [
+                    {
+                        "BearerAuth": []
+                    }
+                ],
                 "summary": "Get queue statistics",
                 "tags": [
                     "Jobs"

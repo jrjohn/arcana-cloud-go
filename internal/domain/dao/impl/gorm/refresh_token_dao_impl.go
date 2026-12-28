@@ -56,11 +56,23 @@ func (d *refreshTokenDAO) RevokeAllByUserID(ctx context.Context, userID uint) er
 		Update("revoked", true).Error
 }
 
-// DeleteExpired removes all expired tokens from the database.
-func (d *refreshTokenDAO) DeleteExpired(ctx context.Context) error {
-	return d.getDB().WithContext(ctx).
-		Where("expires_at < ?", time.Now()).
-		Delete(&entity.RefreshToken{}).Error
+// expired selects the tokens that expired before the given time. Unscoped: deleting really
+// removes the rows, also those that are only marked as deleted.
+func (d *refreshTokenDAO) expired(ctx context.Context, before time.Time) *gorm.DB {
+	return d.getDB().WithContext(ctx).Unscoped().Model(&entity.RefreshToken{}).Where("expires_at < ?", before)
+}
+
+// DeleteExpired removes the tokens that expired before the given time.
+func (d *refreshTokenDAO) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
+	result := d.expired(ctx, before).Delete(&entity.RefreshToken{})
+	return result.RowsAffected, result.Error
+}
+
+// CountExpired returns how many tokens DeleteExpired would remove.
+func (d *refreshTokenDAO) CountExpired(ctx context.Context, before time.Time) (int64, error) {
+	var count int64
+	err := d.expired(ctx, before).Count(&count).Error
+	return count, err
 }
 
 // FindAll retrieves refresh tokens with pagination, ordered by created_at descending.

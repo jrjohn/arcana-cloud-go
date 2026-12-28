@@ -2,7 +2,9 @@ package mocks
 
 import (
 	"context"
+	"maps"
 	"sync"
+	"time"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/repository"
@@ -267,11 +269,27 @@ func (r *MockRefreshTokenRepository) RevokeAllByUserID(ctx context.Context, user
 	return nil
 }
 
-func (r *MockRefreshTokenRepository) DeleteExpired(ctx context.Context) error {
+func (r *MockRefreshTokenRepository) DeleteExpired(ctx context.Context, before time.Time) (int64, error) {
 	if r.DeleteExpiredErr != nil {
-		return r.DeleteExpiredErr
+		return 0, r.DeleteExpiredErr
 	}
-	return nil
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	count := len(r.tokens)
+	maps.DeleteFunc(r.tokens, func(_ uint, rt *entity.RefreshToken) bool { return rt.ExpiresAt.Before(before) })
+	return int64(count - len(r.tokens)), nil
+}
+
+func (r *MockRefreshTokenRepository) CountExpired(ctx context.Context, before time.Time) (int64, error) {
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	var count int64
+	for _, rt := range r.tokens {
+		if rt.ExpiresAt.Before(before) {
+			count++
+		}
+	}
+	return count, nil
 }
 
 // AddToken adds a token directly (for test setup)
