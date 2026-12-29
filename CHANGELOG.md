@@ -1,5 +1,19 @@
 # Changelog
 
+## [1.5.2](https://github.com/jrjohn/arcana-cloud-go/compare/v1.5.1...v1.5.2) (2026-12-29)
+
+
+### Bug Fixes
+
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.8.1 ([#195](https://github.com/jrjohn/arcana-cloud-go/issues/195)) ([ac30eda](https://github.com/jrjohn/arcana-cloud-go/commit/ac30eda44d74b04bd8d60467bbc2c4900268fcf4))
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.8.3 ([#198](https://github.com/jrjohn/arcana-cloud-go/issues/198)) ([18556dd](https://github.com/jrjohn/arcana-cloud-go/commit/18556dd2724aa751a8cf1369a892b314e9a8cc6b))
+* **deps:** update dependency jrjohn/arcana-arch-qube to v0.8.4 ([#201](https://github.com/jrjohn/arcana-cloud-go/issues/201)) ([1a3a402](https://github.com/jrjohn/arcana-cloud-go/commit/1a3a40230d5c297f541ace7d8c51f276549bd1c3))
+* job workers and scheduler stopped when the start-up context ended ([2dd17ed](https://github.com/jrjohn/arcana-cloud-go/commit/2dd17edde06408e7362bfa17c5391840392771f5))
+* job workers and scheduler stopped when the start-up context ended ([6f72d55](https://github.com/jrjohn/arcana-cloud-go/commit/6f72d5515c55ef703dca78a57e2e125f5c8af3cf))
+* never allow credentials for a wildcard CORS origin ([#190](https://github.com/jrjohn/arcana-cloud-go/issues/190)) ([1beaf18](https://github.com/jrjohn/arcana-cloud-go/commit/1beaf18e20e8adf9ac80bea0340060f342fc14bc))
+* real readiness checks, a clean-up job that cleans up, and admin-only job routes ([#194](https://github.com/jrjohn/arcana-cloud-go/issues/194)) ([2dd17ed](https://github.com/jrjohn/arcana-cloud-go/commit/2dd17edde06408e7362bfa17c5391840392771f5))
+* the layered compose file starts on a clean computer ([#199](https://github.com/jrjohn/arcana-cloud-go/issues/199)) ([9998466](https://github.com/jrjohn/arcana-cloud-go/commit/99984667fdb6a184b5c8e5fd02344d66a569e94f))
+
 ## [1.5.1](https://github.com/jrjohn/arcana-cloud-go/compare/v1.5.0...v1.5.1) (2026-12-26)
 
 
