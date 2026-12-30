@@ -206,8 +206,8 @@ make dev
 
 ### Docker Deployments
 
-Both files need the two secrets from above, and use the same ports and container names: stop one
-before you start the other.
+Both files need the two secrets from above (at least 32 characters each, no defaults). They use the
+same ports and container names: stop one before you start the other.
 
 ```bash
 export JWT_SECRET=$(openssl rand -hex 32) GRPC_SHARED_SECRET=$(openssl rand -hex 32)
