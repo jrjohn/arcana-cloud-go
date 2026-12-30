@@ -176,9 +176,8 @@ type UserDAO interface {
 
 - Go 1.26+
 - Docker & Docker Compose
-- MySQL 8.0+ / PostgreSQL 15+ / MongoDB 7.0+
-- Redis 7.0+
-- protoc (for gRPC code generation)
+- protoc (`brew install protobuf` / `apt install protobuf-compiler`): the gRPC code is generated, not in git
+- MySQL 8.0+ / PostgreSQL 15+ / MongoDB 7.0+ and Redis 7.0+, or the containers below
 
 ### Development
 
@@ -187,10 +186,17 @@ type UserDAO interface {
 git clone https://github.com/jrjohn/arcana-cloud-go.git
 cd arcana-cloud-go
 
-# Install dependencies
+# Install dependencies and generate the gRPC code
 make deps
 
-# Run with hot reload
+# Secrets, no defaults: at least 32 characters each. Keep them for the next start.
+export JWT_SECRET=$(openssl rand -hex 32) GRPC_SHARED_SECRET=$(openssl rand -hex 32)
+
+# Start MySQL and Redis in containers, and tell the server how to log in
+docker compose -f deployment/docker/docker-compose.yaml up -d --wait mysql redis
+export ARCANA_DATABASE_USER=arcana ARCANA_DATABASE_PASSWORD=arcanapassword
+
+# Run with hot reload; the tables are created at the start
 make dev
 
 # Access
@@ -200,8 +206,8 @@ make dev
 
 ### Docker Deployments
 
-Both files need two secrets of at least 32 characters, without defaults. They use the same ports and container names: stop one
-before you start the other.
+Both files need the two secrets from above (at least 32 characters each, no defaults). They use the
+same ports and container names: stop one before you start the other.
 
 ```bash
 export JWT_SECRET=$(openssl rand -hex 32) GRPC_SHARED_SECRET=$(openssl rand -hex 32)
@@ -212,8 +218,25 @@ docker compose -f deployment/docker/docker-compose.yaml down
 
 # Layered microservices mode
 docker compose -f deployment/docker/docker-compose.layered.yaml up -d
+```
 
-# Kubernetes layered mode
+### Kubernetes layered mode
+
+The manifests expect the image `arcana-cloud-go:1.0.0` on the nodes, and a Secret:
+
+```bash
+docker build -t arcana-cloud-go:1.0.0 .
+kind load docker-image arcana-cloud-go:1.0.0     # with kind; other clusters load images their own way
+
+kubectl create namespace arcana-cloud-layered
+kubectl -n arcana-cloud-layered create secret generic arcana-cloud-secrets \
+  --from-literal=ARCANA_DATABASE_USER=arcana_cloud \
+  --from-literal=ARCANA_DATABASE_PASSWORD="$(openssl rand -hex 16)" \
+  --from-literal=MYSQL_ROOT_PASSWORD="$(openssl rand -hex 16)" \
+  --from-literal=ARCANA_REDIS_PASSWORD= \
+  --from-literal=JWT_SECRET="$(openssl rand -hex 32)" \
+  --from-literal=GRPC_SHARED_SECRET="$(openssl rand -hex 32)"
+
 kubectl apply -k deployment/kubernetes/layered/
 ```
 

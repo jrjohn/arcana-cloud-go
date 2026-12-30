@@ -20,6 +20,11 @@ BIN_DIR := ./bin
 PROTO_DIR := ./api/proto
 PROTO_OUT := ./api/proto/pb
 
+# Go tools, the generators in the same versions as in the Dockerfiles
+AIR_VERSION := v1.68.0
+PROTOC_GEN_GO_VERSION := v1.36.12
+PROTOC_GEN_GO_GRPC_VERSION := v1.6.2
+
 all: clean build
 
 ## build: Build the application
@@ -33,15 +38,10 @@ run: build
 	@echo "Running $(APP_NAME)..."
 	$(BIN_DIR)/$(APP_NAME)
 
-## dev: Run with hot reload (requires air)
-dev:
-	@if command -v air > /dev/null; then \
-		air; \
-	else \
-		echo "Installing air..."; \
-		go install github.com/cosmtrek/air@latest; \
-		air; \
-	fi
+## dev: Run with hot reload (needs MySQL, Redis and the secrets, see README "Quick Start")
+dev: proto
+	$(GOCMD) run github.com/air-verse/air@$(AIR_VERSION) \
+		--build.cmd "$(GOBUILD) -o ./tmp/main $(CMD_DIR)" --build.entrypoint ./tmp/main
 
 ## test: Run all unit tests (requires Redis)
 test:
@@ -178,16 +178,19 @@ fmt:
 	@echo "Formatting code..."
 	$(GOFMT) -s -w .
 
-## proto: Generate protobuf code
+## proto: Generate the gRPC code, which is not in git (requires protoc)
 proto:
+	@command -v protoc > /dev/null || { echo "protoc not found: brew install protobuf, or apt install protobuf-compiler"; exit 1; }
 	@echo "Generating protobuf code..."
-	@mkdir -p $(PROTO_OUT)
-	protoc --go_out=$(PROTO_OUT) --go_opt=paths=source_relative \
+	@mkdir -p $(PROTO_OUT) $(BIN_DIR)
+	GOBIN=$(abspath $(BIN_DIR)) $(GOCMD) install google.golang.org/protobuf/cmd/protoc-gen-go@$(PROTOC_GEN_GO_VERSION)
+	GOBIN=$(abspath $(BIN_DIR)) $(GOCMD) install google.golang.org/grpc/cmd/protoc-gen-go-grpc@$(PROTOC_GEN_GO_GRPC_VERSION)
+	PATH="$(abspath $(BIN_DIR)):$$PATH" protoc --go_out=$(PROTO_OUT) --go_opt=paths=source_relative \
 		--go-grpc_out=$(PROTO_OUT) --go-grpc_opt=paths=source_relative \
 		-I $(PROTO_DIR) $(PROTO_DIR)/*.proto
 
-## deps: Download dependencies
-deps:
+## deps: Download dependencies and generate the gRPC code
+deps: proto
 	@echo "Downloading dependencies..."
 	$(GOMOD) download
 	$(GOMOD) tidy
@@ -206,16 +209,16 @@ docker:
 ## docker-compose: Run with Docker Compose (monolithic)
 docker-compose:
 	@echo "Starting with Docker Compose..."
-	docker-compose -f deployment/docker/docker-compose.yaml up --build
+	docker compose -f deployment/docker/docker-compose.yaml up --build
 
 ## docker-compose-layered: Run with Docker Compose (layered)
 docker-compose-layered:
 	@echo "Starting with Docker Compose (layered)..."
-	docker-compose -f deployment/docker/docker-compose.layered.yaml up --build
+	docker compose -f deployment/docker/docker-compose.layered.yaml up --build
 
 ## docker-compose-down: Stop Docker Compose
 docker-compose-down:
-	docker-compose -f deployment/docker/docker-compose.yaml down -v
+	docker compose -f deployment/docker/docker-compose.yaml down -v
 
 ## k8s-deploy: Deploy to Kubernetes
 k8s-deploy:
