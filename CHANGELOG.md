@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.4](https://github.com/jrjohn/arcana-cloud-go/compare/v1.5.3...v1.5.4) (2026-12-30)
+
+
+### Bug Fixes
+
+* make the development and Kubernetes steps of the README work ([#205](https://github.com/jrjohn/arcana-cloud-go/issues/205)) ([018c757](https://github.com/jrjohn/arcana-cloud-go/commit/018c757d09eee2b9499962ce189fd9910dc01018))
+
 ## [1.5.3](https://github.com/jrjohn/arcana-cloud-go/compare/v1.5.2...v1.5.3) (2026-12-29)
 
 
