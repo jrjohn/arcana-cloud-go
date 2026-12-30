@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.5.3](https://github.com/jrjohn/arcana-cloud-go/compare/v1.5.2...v1.5.3) (2026-12-29)
+
+
+### Bug Fixes
+
+* **ci:** the smoke test no longer misses text that is there ([#202](https://github.com/jrjohn/arcana-cloud-go/issues/202)) ([72a2559](https://github.com/jrjohn/arcana-cloud-go/commit/72a2559d0e46feb8f260687791252e606ad98b51))
+* **deps:** update module gorm.io/driver/mysql to v1.6.1 ([#204](https://github.com/jrjohn/arcana-cloud-go/issues/204)) ([e5c19e0](https://github.com/jrjohn/arcana-cloud-go/commit/e5c19e06738c29d7e414b49cc62b2eec91c2c707))
+
 ## [1.5.2](https://github.com/jrjohn/arcana-cloud-go/compare/v1.5.1...v1.5.2) (2026-12-29)
 
 
