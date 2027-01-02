@@ -60,7 +60,7 @@ func TestJWTProvider_GenerateAccessToken(t *testing.T) {
 	provider := newTestJWTProvider()
 	user := newTestUser()
 
-	token, err := provider.GenerateAccessToken(user)
+	token, err := provider.GenerateAccessToken(user, "session")
 	if err != nil {
 		t.Fatalf("GenerateAccessToken() error = %v", err)
 	}
@@ -124,7 +124,7 @@ func TestJWTProvider_ValidateAccessToken(t *testing.T) {
 		{
 			name: "valid token",
 			token: func() string {
-				token, _ := provider.GenerateAccessToken(user)
+				token, _ := provider.GenerateAccessToken(user, "session")
 				return token
 			},
 			wantErr: nil,
@@ -152,7 +152,7 @@ func TestJWTProvider_ValidateAccessToken(t *testing.T) {
 					AccessTokenDuration: time.Hour,
 					Issuer:              "test",
 				})
-				token, _ := otherProvider.GenerateAccessToken(user)
+				token, _ := otherProvider.GenerateAccessToken(user, "session")
 				return token
 			},
 			wantErr: ErrInvalidToken,
@@ -183,7 +183,7 @@ func TestJWTProvider_ValidateAccessToken_Expired(t *testing.T) {
 	provider := NewJWTProvider(cfg)
 	user := newTestUser()
 
-	token, _ := provider.GenerateAccessToken(user)
+	token, _ := provider.GenerateAccessToken(user, "session")
 
 	_, err := provider.ValidateAccessToken(token)
 	if err != ErrExpiredToken {
@@ -326,7 +326,7 @@ func TestJWTProvider_DifferentRoles(t *testing.T) {
 				Role:     role,
 			}
 
-			token, err := provider.GenerateAccessToken(user)
+			token, err := provider.GenerateAccessToken(user, "session")
 			if err != nil {
 				t.Fatalf("GenerateAccessToken() error = %v", err)
 			}
@@ -349,14 +349,14 @@ func BenchmarkJWTProvider_GenerateAccessToken(b *testing.B) {
 	user := newTestUser()
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
-		provider.GenerateAccessToken(user)
+		provider.GenerateAccessToken(user, "session")
 	}
 }
 
 func BenchmarkJWTProvider_ValidateAccessToken(b *testing.B) {
 	provider := newTestJWTProvider()
 	user := newTestUser()
-	token, _ := provider.GenerateAccessToken(user)
+	token, _ := provider.GenerateAccessToken(user, "session")
 	b.ResetTimer()
 	for i := 0; i < b.N; i++ {
 		provider.ValidateAccessToken(token)

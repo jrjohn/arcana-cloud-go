@@ -40,12 +40,32 @@ func (d *refreshTokenDAO) FindByToken(ctx context.Context, token string) (*entit
 	return &refreshToken, nil
 }
 
-// RevokeByToken revokes a specific refresh token.
-func (d *refreshTokenDAO) RevokeByToken(ctx context.Context, token string) error {
+// RevokeByToken revokes a specific refresh token and reports whether this call did it.
+func (d *refreshTokenDAO) RevokeByToken(ctx context.Context, token string) (bool, error) {
+	result := d.getDB().WithContext(ctx).
+		Model(&entity.RefreshToken{}).
+		Where("token = ? AND revoked = ?", token, false).
+		Update("revoked", true)
+	return result.RowsAffected > 0, result.Error
+}
+
+// RevokeBySessionID revokes every refresh token of a session.
+func (d *refreshTokenDAO) RevokeBySessionID(ctx context.Context, sessionID string) error {
 	return d.getDB().WithContext(ctx).
 		Model(&entity.RefreshToken{}).
-		Where("token = ?", token).
+		Where("session_id = ?", sessionID).
 		Update("revoked", true).Error
+}
+
+// IsSessionActive reports whether the session has a token that is not revoked and not expired.
+func (d *refreshTokenDAO) IsSessionActive(ctx context.Context, sessionID string) (bool, error) {
+	var ids []uint
+	err := d.getDB().WithContext(ctx).
+		Model(&entity.RefreshToken{}).
+		Where("session_id = ? AND revoked = ? AND expires_at > ?", sessionID, false, time.Now()).
+		Limit(1).
+		Pluck("id", &ids).Error
+	return len(ids) > 0, err
 }
 
 // RevokeAllByUserID revokes all refresh tokens for a specific user.

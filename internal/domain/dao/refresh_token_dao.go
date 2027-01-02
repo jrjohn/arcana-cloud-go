@@ -16,8 +16,15 @@ type RefreshTokenDAO interface {
 	// Returns nil, nil if the token is not found or is revoked.
 	FindByToken(ctx context.Context, token string) (*entity.RefreshToken, error)
 
-	// RevokeByToken revokes a specific refresh token by setting its revoked flag.
-	RevokeByToken(ctx context.Context, token string) error
+	// RevokeByToken revokes a specific refresh token by setting its revoked flag. It reports
+	// whether this call did it: false when the token was revoked before or does not exist.
+	RevokeByToken(ctx context.Context, token string) (bool, error)
+
+	// RevokeBySessionID revokes every refresh token of a session.
+	RevokeBySessionID(ctx context.Context, sessionID string) error
+
+	// IsSessionActive reports whether the session has a token that is not revoked and not expired.
+	IsSessionActive(ctx context.Context, sessionID string) (bool, error)
 
 	// RevokeAllByUserID revokes all refresh tokens for a specific user.
 	// This is useful for logout-from-all-devices functionality.

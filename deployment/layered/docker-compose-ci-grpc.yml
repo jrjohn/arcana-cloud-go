@@ -208,6 +208,8 @@ services:
         condition: service_healthy
       service:
         condition: service_healthy
+      controller:
+        condition: service_healthy
     environment:
       TEST_REQUIRE_SERVICES: redis,mysql,postgresql,mongodb
       TEST_REDIS_ADDR: redis:6379
@@ -219,6 +221,7 @@ services:
       TEST_REPOSITORY_GRPC_PORT: "9090"
       TEST_SERVICE_GRPC_HOST: service
       TEST_SERVICE_GRPC_PORT: "9091"
+      TEST_CONTROLLER_URL: http://controller:8090
       GRPC_SHARED_SECRET: ${GRPC_SHARED_SECRET:-}
     networks:
       - arcana-ci-go-net

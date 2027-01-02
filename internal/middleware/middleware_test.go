@@ -12,6 +12,7 @@ import (
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
 	"github.com/jrjohn/arcana-cloud-go/internal/security"
+	"github.com/jrjohn/arcana-cloud-go/internal/testutil/mocks"
 )
 
 func init() {
@@ -370,7 +371,7 @@ func TestRecovery(t *testing.T) {
 func TestAuthMiddleware_Authenticate(t *testing.T) {
 	provider := newTestJWTProvider()
 	secService := newTestSecurityService(provider)
-	authMiddleware := NewAuthMiddleware(provider, secService)
+	authMiddleware := NewAuthMiddleware(security.NewAccessTokenVerifier(provider, mocks.EverySessionActive), secService)
 
 	router := newTestRouter()
 	router.Use(authMiddleware.Authenticate())
@@ -380,7 +381,7 @@ func TestAuthMiddleware_Authenticate(t *testing.T) {
 
 	t.Run("valid token", func(t *testing.T) {
 		user := &entity.User{ID: 1, Username: "test", Email: "test@test.com", Role: entity.RoleUser}
-		token, _ := provider.GenerateAccessToken(user)
+		token, _ := provider.GenerateAccessToken(user, "session")
 
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/protected", nil)
@@ -426,7 +427,7 @@ func TestAuthMiddleware_Authenticate(t *testing.T) {
 
 	t.Run("case insensitive bearer", func(t *testing.T) {
 		user := &entity.User{ID: 1, Username: "test", Email: "test@test.com", Role: entity.RoleUser}
-		token, _ := provider.GenerateAccessToken(user)
+		token, _ := provider.GenerateAccessToken(user, "session")
 
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/protected", nil)
@@ -442,7 +443,7 @@ func TestAuthMiddleware_Authenticate(t *testing.T) {
 func TestAuthMiddleware_OptionalAuth(t *testing.T) {
 	provider := newTestJWTProvider()
 	secService := newTestSecurityService(provider)
-	authMiddleware := NewAuthMiddleware(provider, secService)
+	authMiddleware := NewAuthMiddleware(security.NewAccessTokenVerifier(provider, mocks.EverySessionActive), secService)
 
 	router := newTestRouter()
 	router.Use(authMiddleware.OptionalAuth())
@@ -457,7 +458,7 @@ func TestAuthMiddleware_OptionalAuth(t *testing.T) {
 
 	t.Run("with valid token", func(t *testing.T) {
 		user := &entity.User{ID: 1, Username: "test", Email: "test@test.com", Role: entity.RoleUser}
-		token, _ := provider.GenerateAccessToken(user)
+		token, _ := provider.GenerateAccessToken(user, "session")
 
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/optional", nil)
@@ -495,7 +496,7 @@ func TestAuthMiddleware_OptionalAuth(t *testing.T) {
 func TestAuthMiddleware_RequireRole(t *testing.T) {
 	provider := newTestJWTProvider()
 	secService := newTestSecurityService(provider)
-	authMiddleware := NewAuthMiddleware(provider, secService)
+	authMiddleware := NewAuthMiddleware(security.NewAccessTokenVerifier(provider, mocks.EverySessionActive), secService)
 
 	router := newTestRouter()
 	router.Use(authMiddleware.Authenticate())
@@ -505,7 +506,7 @@ func TestAuthMiddleware_RequireRole(t *testing.T) {
 
 	t.Run("admin user", func(t *testing.T) {
 		user := &entity.User{ID: 1, Username: "admin", Email: "admin@test.com", Role: entity.RoleAdmin}
-		token, _ := provider.GenerateAccessToken(user)
+		token, _ := provider.GenerateAccessToken(user, "session")
 
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
@@ -519,7 +520,7 @@ func TestAuthMiddleware_RequireRole(t *testing.T) {
 
 	t.Run("non-admin user", func(t *testing.T) {
 		user := &entity.User{ID: 1, Username: "user", Email: "user@test.com", Role: entity.RoleUser}
-		token, _ := provider.GenerateAccessToken(user)
+		token, _ := provider.GenerateAccessToken(user, "session")
 
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/admin", nil)
@@ -535,7 +536,7 @@ func TestAuthMiddleware_RequireRole(t *testing.T) {
 func TestAuthMiddleware_RequireAdmin(t *testing.T) {
 	provider := newTestJWTProvider()
 	secService := newTestSecurityService(provider)
-	authMiddleware := NewAuthMiddleware(provider, secService)
+	authMiddleware := NewAuthMiddleware(security.NewAccessTokenVerifier(provider, mocks.EverySessionActive), secService)
 
 	router := newTestRouter()
 	router.Use(authMiddleware.Authenticate())
@@ -545,7 +546,7 @@ func TestAuthMiddleware_RequireAdmin(t *testing.T) {
 
 	t.Run("admin access", func(t *testing.T) {
 		user := &entity.User{ID: 1, Username: "admin", Email: "admin@test.com", Role: entity.RoleAdmin}
-		token, _ := provider.GenerateAccessToken(user)
+		token, _ := provider.GenerateAccessToken(user, "session")
 
 		w := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, "/admin-only", nil)
@@ -616,7 +617,7 @@ func BenchmarkCORS(b *testing.B) {
 func BenchmarkAuthenticate(b *testing.B) {
 	provider := newTestJWTProvider()
 	secService := newTestSecurityService(provider)
-	authMiddleware := NewAuthMiddleware(provider, secService)
+	authMiddleware := NewAuthMiddleware(security.NewAccessTokenVerifier(provider, mocks.EverySessionActive), secService)
 
 	router := newTestRouter()
 	router.Use(authMiddleware.Authenticate())
@@ -625,7 +626,7 @@ func BenchmarkAuthenticate(b *testing.B) {
 	})
 
 	user := &entity.User{ID: 1, Username: "test", Email: "test@test.com", Role: entity.RoleUser}
-	token, _ := provider.GenerateAccessToken(user)
+	token, _ := provider.GenerateAccessToken(user, "session")
 
 	req := httptest.NewRequest(http.MethodGet, "/test", nil)
 	req.Header.Set("Authorization", "Bearer "+token)

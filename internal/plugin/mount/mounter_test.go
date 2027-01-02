@@ -17,6 +17,7 @@ import (
 	"github.com/jrjohn/arcana-cloud-go/internal/middleware"
 	pluginapi "github.com/jrjohn/arcana-cloud-go/internal/plugin/api"
 	"github.com/jrjohn/arcana-cloud-go/internal/security"
+	"github.com/jrjohn/arcana-cloud-go/internal/testutil/mocks"
 )
 
 type basePlugin struct{}
@@ -57,7 +58,7 @@ func newFixture(t *testing.T) *fixture {
 	gin.SetMode(gin.TestMode)
 	jwt := security.NewJWTProvider(&config.JWTConfig{Secret: "s", AccessTokenDuration: time.Hour, Issuer: "test"})
 	sec := security.NewSecurityService(jwt)
-	auth := middleware.NewAuthMiddleware(jwt, sec)
+	auth := middleware.NewAuthMiddleware(security.NewAccessTokenVerifier(jwt, mocks.EverySessionActive), sec)
 	f := &fixture{t: t, router: gin.New(), jwt: jwt, stopped: map[string]bool{}}
 	f.router.Use(middleware.Recovery(zap.NewNop()))
 	f.mounter = New(auth, sec, func(key string) bool { return !f.stopped[key] }, zap.NewNop())
@@ -83,7 +84,7 @@ func (f *fixture) get(path string, role entity.UserRole) *httptest.ResponseRecor
 	f.t.Helper()
 	req := httptest.NewRequest(http.MethodGet, path, nil)
 	if role != "" {
-		token, err := f.jwt.GenerateAccessToken(&entity.User{ID: 3, Username: "u", Role: role})
+		token, err := f.jwt.GenerateAccessToken(&entity.User{ID: 3, Username: "u", Role: role}, "session")
 		if err != nil {
 			f.t.Fatal(err)
 		}

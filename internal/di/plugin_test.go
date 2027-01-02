@@ -20,6 +20,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/redis/go-redis/v9"
 	"go.uber.org/fx"
 	"go.uber.org/zap"
@@ -168,7 +169,11 @@ func (s *testServer) eventually(what string, ok func() bool) {
 
 func (s *testServer) token(role entity.UserRole) string {
 	s.t.Helper()
-	token, err := s.jwt.GenerateAccessToken(&entity.User{ID: 7, Username: "tester", Role: role})
+	session := &entity.RefreshToken{UserID: 7, Token: uuid.NewString(), SessionID: uuid.NewString(), ExpiresAt: time.Now().Add(time.Hour)}
+	if err := s.db.Omit("User").Create(session).Error; err != nil {
+		s.t.Fatal(err)
+	}
+	token, err := s.jwt.GenerateAccessToken(&entity.User{ID: 7, Username: "tester", Role: role}, session.SessionID)
 	if err != nil {
 		s.t.Fatal(err)
 	}

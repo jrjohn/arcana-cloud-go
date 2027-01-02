@@ -139,9 +139,18 @@ func (m *MockRefreshTokenDAO) FindByToken(ctx context.Context, token string) (*e
 	return args.Get(0).(*entity.RefreshToken), args.Error(1)
 }
 
-func (m *MockRefreshTokenDAO) RevokeByToken(ctx context.Context, token string) error {
+func (m *MockRefreshTokenDAO) RevokeByToken(ctx context.Context, token string) (bool, error) {
 	args := m.Called(ctx, token)
-	return args.Error(0)
+	return args.Bool(0), args.Error(1)
+}
+
+func (m *MockRefreshTokenDAO) RevokeBySessionID(ctx context.Context, sessionID string) error {
+	return m.Called(ctx, sessionID).Error(0)
+}
+
+func (m *MockRefreshTokenDAO) IsSessionActive(ctx context.Context, sessionID string) (bool, error) {
+	args := m.Called(ctx, sessionID)
+	return args.Bool(0), args.Error(1)
 }
 
 func (m *MockRefreshTokenDAO) RevokeAllByUserID(ctx context.Context, userID uint) error {
@@ -451,10 +460,29 @@ func TestRefreshTokenRepository(t *testing.T) {
 		mockDAO := new(MockRefreshTokenDAO)
 		repo := NewRefreshTokenRepository(mockDAO)
 
-		mockDAO.On("RevokeByToken", ctx, "test-token").Return(nil)
+		mockDAO.On("RevokeByToken", ctx, "test-token").Return(true, nil)
 
-		err := repo.RevokeByToken(ctx, "test-token")
+		revoked, err := repo.RevokeByToken(ctx, "test-token")
 		assert.NoError(t, err)
+		assert.True(t, revoked)
+		mockDAO.AssertExpectations(t)
+	})
+
+	t.Run("RevokeBySessionID", func(t *testing.T) {
+		mockDAO := new(MockRefreshTokenDAO)
+		mockDAO.On("RevokeBySessionID", ctx, "session").Return(assert.AnError)
+
+		assert.ErrorIs(t, NewRefreshTokenRepository(mockDAO).RevokeBySessionID(ctx, "session"), assert.AnError)
+		mockDAO.AssertExpectations(t)
+	})
+
+	t.Run("IsSessionActive", func(t *testing.T) {
+		mockDAO := new(MockRefreshTokenDAO)
+		mockDAO.On("IsSessionActive", ctx, "session").Return(true, nil)
+
+		active, err := NewRefreshTokenRepository(mockDAO).IsSessionActive(ctx, "session")
+		assert.NoError(t, err)
+		assert.True(t, active)
 		mockDAO.AssertExpectations(t)
 	})
 

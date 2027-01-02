@@ -37,7 +37,7 @@ func TestUserController_UserScopedReads_Authz(t *testing.T) {
 	controller.RegisterRoutes(router.Group("/api/v1"))
 
 	token := func(u *entity.User) string {
-		tok, err := jwtProvider.GenerateAccessToken(u)
+		tok, err := jwtProvider.GenerateAccessToken(u, "session")
 		if err != nil {
 			t.Fatal(err)
 		}

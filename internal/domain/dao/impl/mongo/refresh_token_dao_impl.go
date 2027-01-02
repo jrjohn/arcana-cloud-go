@@ -155,11 +155,33 @@ func (d *refreshTokenDAO) FindByToken(ctx context.Context, token string) (*entit
 	return refreshToken, nil
 }
 
-// RevokeByToken revokes a specific refresh token.
-func (d *refreshTokenDAO) RevokeByToken(ctx context.Context, token string) error {
-	filter := bson.M{"token": token}
+// RevokeByToken revokes a specific refresh token and reports whether this call did it.
+func (d *refreshTokenDAO) RevokeByToken(ctx context.Context, token string) (bool, error) {
+	filter := bson.M{"token": token, "revoked": false}
 	update := bson.M{"$set": bson.M{"revoked": true}}
-	return d.updateOne(ctx, filter, update)
+	result, err := d.collection.UpdateOne(ctx, filter, update)
+	if err != nil {
+		return false, err
+	}
+	return result.ModifiedCount > 0, nil
+}
+
+// RevokeBySessionID revokes every refresh token of a session.
+func (d *refreshTokenDAO) RevokeBySessionID(ctx context.Context, sessionID string) error {
+	filter := bson.M{"session_id": sessionID}
+	update := bson.M{"$set": bson.M{"revoked": true}}
+	return d.updateMany(ctx, filter, update)
+}
+
+// IsSessionActive reports whether the session has a token that is not revoked and not expired.
+func (d *refreshTokenDAO) IsSessionActive(ctx context.Context, sessionID string) (bool, error) {
+	filter := withNotDeleted(bson.M{
+		"session_id": sessionID,
+		"revoked":    false,
+		"expires_at": bson.M{"$gt": time.Now()},
+	})
+	count, err := d.collection.CountDocuments(ctx, filter, options.Count().SetLimit(1))
+	return count > 0, err
 }
 
 // RevokeAllByUserID revokes all refresh tokens for a specific user.

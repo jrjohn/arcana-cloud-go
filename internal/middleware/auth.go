@@ -1,6 +1,7 @@
 package middleware
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
@@ -13,14 +14,14 @@ import (
 
 // AuthMiddleware provides authentication middleware
 type AuthMiddleware struct {
-	jwtProvider     *security.JWTProvider
+	tokenVerifier   *security.AccessTokenVerifier
 	securityService *security.SecurityService
 }
 
 // NewAuthMiddleware creates a new AuthMiddleware instance
-func NewAuthMiddleware(jwtProvider *security.JWTProvider, securityService *security.SecurityService) *AuthMiddleware {
+func NewAuthMiddleware(tokenVerifier *security.AccessTokenVerifier, securityService *security.SecurityService) *AuthMiddleware {
 	return &AuthMiddleware{
-		jwtProvider:     jwtProvider,
+		tokenVerifier:   tokenVerifier,
 		securityService: securityService,
 	}
 }
@@ -46,11 +47,13 @@ func (m *AuthMiddleware) Authenticate() gin.HandlerFunc {
 		tokenString := parts[1]
 
 		// Validate token
-		claims, err := m.jwtProvider.ValidateAccessToken(tokenString)
+		claims, err := m.tokenVerifier.Verify(c.Request.Context(), tokenString)
 		if err != nil {
-			switch err {
-			case security.ErrExpiredToken:
+			switch {
+			case errors.Is(err, security.ErrExpiredToken):
 				c.JSON(http.StatusUnauthorized, response.NewError[any]("token has expired"))
+			case errors.Is(err, security.ErrSessionUnknown):
+				c.JSON(http.StatusServiceUnavailable, response.NewError[any]("session could not be checked"))
 			default:
 				c.JSON(http.StatusUnauthorized, response.NewError[any]("invalid token"))
 			}
@@ -82,7 +85,7 @@ func (m *AuthMiddleware) OptionalAuth() gin.HandlerFunc {
 
 		tokenString := parts[1]
 
-		claims, err := m.jwtProvider.ValidateAccessToken(tokenString)
+		claims, err := m.tokenVerifier.Verify(c.Request.Context(), tokenString)
 		if err == nil {
 			m.securityService.SetCurrentClaims(c, claims)
 		}

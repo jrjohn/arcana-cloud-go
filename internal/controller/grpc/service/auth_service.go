@@ -2,6 +2,7 @@ package service
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	"go.uber.org/zap"
@@ -18,21 +19,21 @@ import (
 // AuthServiceServer implements the gRPC AuthService for the Service layer
 type AuthServiceServer struct {
 	pb.UnimplementedAuthServiceServer
-	authService domainservice.AuthService
-	jwtProvider *security.JWTProvider
-	logger      *zap.Logger
+	authService   domainservice.AuthService
+	tokenVerifier *security.AccessTokenVerifier
+	logger        *zap.Logger
 }
 
 // NewAuthServiceServer creates a new AuthServiceServer
 func NewAuthServiceServer(
 	authService domainservice.AuthService,
-	jwtProvider *security.JWTProvider,
+	tokenVerifier *security.AccessTokenVerifier,
 	logger *zap.Logger,
 ) *AuthServiceServer {
 	return &AuthServiceServer{
-		authService: authService,
-		jwtProvider: jwtProvider,
-		logger:      logger,
+		authService:   authService,
+		tokenVerifier: tokenVerifier,
+		logger:        logger,
 	}
 }
 
@@ -104,9 +105,13 @@ func (s *AuthServiceServer) LogoutAll(ctx context.Context, req *pb.LogoutAllRequ
 	return &pb.Empty{}, nil
 }
 
-// ValidateToken validates an access token
+// ValidateToken validates an access token and its session
 func (s *AuthServiceServer) ValidateToken(ctx context.Context, req *pb.ValidateTokenRequest) (*pb.ValidateTokenResponse, error) {
-	claims, err := s.jwtProvider.ValidateAccessToken(req.Token)
+	claims, err := s.tokenVerifier.Verify(ctx, req.Token)
+	if errors.Is(err, security.ErrSessionUnknown) {
+		s.logger.Error("failed to check the session of a token", zap.Error(err))
+		return nil, status.Error(codes.Unavailable, security.ErrSessionUnknown.Error())
+	}
 	if err != nil {
 		return &pb.ValidateTokenResponse{Valid: false}, nil
 	}

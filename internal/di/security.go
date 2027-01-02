@@ -4,6 +4,7 @@ import (
 	"go.uber.org/fx"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
+	"github.com/jrjohn/arcana-cloud-go/internal/domain/repository"
 	"github.com/jrjohn/arcana-cloud-go/internal/security"
 )
 
@@ -11,6 +12,7 @@ import (
 var SecurityModule = fx.Module("security",
 	fx.Provide(
 		provideJWTProvider,
+		provideAccessTokenVerifier,
 		providePasswordHasher,
 		provideSecurityService,
 	),
@@ -18,6 +20,13 @@ var SecurityModule = fx.Module("security",
 
 func provideJWTProvider(cfg *config.JWTConfig) *security.JWTProvider {
 	return security.NewJWTProvider(cfg)
+}
+
+func provideAccessTokenVerifier(
+	jwtProvider *security.JWTProvider,
+	refreshTokenRepo repository.RefreshTokenRepository,
+) *security.AccessTokenVerifier {
+	return security.NewAccessTokenVerifier(jwtProvider, refreshTokenRepo)
 }
 
 func providePasswordHasher() *security.PasswordHasher {

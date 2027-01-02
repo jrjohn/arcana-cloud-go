@@ -15,12 +15,12 @@ import (
 
 // GraphQLConfig holds GraphQL configuration
 type GraphQLConfig struct {
-	Enabled         bool   `mapstructure:"enabled"`
-	Path            string `mapstructure:"path"`
-	PlaygroundPath  string `mapstructure:"playground_path"`
+	Enabled          bool   `mapstructure:"enabled"`
+	Path             string `mapstructure:"path"`
+	PlaygroundPath   string `mapstructure:"playground_path"`
 	EnablePlayground bool   `mapstructure:"enable_playground"`
-	MaxDepth        int    `mapstructure:"max_depth"`
-	MaxComplexity   int    `mapstructure:"max_complexity"`
+	MaxDepth         int    `mapstructure:"max_depth"`
+	MaxComplexity    int    `mapstructure:"max_complexity"`
 }
 
 // DefaultGraphQLConfig returns default configuration
@@ -37,24 +37,24 @@ func DefaultGraphQLConfig() *GraphQLConfig {
 
 // Handler handles GraphQL requests
 type Handler struct {
-	schema      *Schema
-	config      *GraphQLConfig
-	jwtProvider *security.JWTProvider
-	logger      *zap.Logger
+	schema        *Schema
+	config        *GraphQLConfig
+	tokenVerifier *security.AccessTokenVerifier
+	logger        *zap.Logger
 }
 
 // NewHandler creates a new GraphQL handler
 func NewHandler(
 	schema *Schema,
 	config *GraphQLConfig,
-	jwtProvider *security.JWTProvider,
+	tokenVerifier *security.AccessTokenVerifier,
 	logger *zap.Logger,
 ) *Handler {
 	return &Handler{
-		schema:      schema,
-		config:      config,
-		jwtProvider: jwtProvider,
-		logger:      logger,
+		schema:        schema,
+		config:        config,
+		tokenVerifier: tokenVerifier,
+		logger:        logger,
 	}
 }
 
@@ -139,7 +139,7 @@ func (h *Handler) extractAuthContext(c *gin.Context) context.Context {
 	token := parts[1]
 
 	// Validate token
-	claims, err := h.jwtProvider.ValidateAccessToken(token)
+	claims, err := h.tokenVerifier.Verify(c.Request.Context(), token)
 	if err != nil {
 		return ctx
 	}

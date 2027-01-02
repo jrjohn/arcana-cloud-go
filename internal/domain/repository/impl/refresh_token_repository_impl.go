@@ -29,9 +29,19 @@ func (r *refreshTokenRepository) GetByToken(ctx context.Context, token string) (
 	return r.dao.FindByToken(ctx, token)
 }
 
-// RevokeByToken revokes a specific refresh token.
-func (r *refreshTokenRepository) RevokeByToken(ctx context.Context, token string) error {
+// RevokeByToken revokes a specific refresh token and reports whether this call did it.
+func (r *refreshTokenRepository) RevokeByToken(ctx context.Context, token string) (bool, error) {
 	return r.dao.RevokeByToken(ctx, token)
+}
+
+// RevokeBySessionID revokes every refresh token of a session.
+func (r *refreshTokenRepository) RevokeBySessionID(ctx context.Context, sessionID string) error {
+	return r.dao.RevokeBySessionID(ctx, sessionID)
+}
+
+// IsSessionActive reports whether the session was not ended and has not expired.
+func (r *refreshTokenRepository) IsSessionActive(ctx context.Context, sessionID string) (bool, error) {
+	return r.dao.IsSessionActive(ctx, sessionID)
 }
 
 // RevokeAllByUserID revokes all refresh tokens for a specific user.

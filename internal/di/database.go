@@ -200,6 +200,9 @@ func createMongoIndexes(db *mongo.Database, logger *zap.Logger) error {
 			Keys: bson.D{{Key: "user_id", Value: 1}},
 		},
 		{
+			Keys: bson.D{{Key: "session_id", Value: 1}},
+		},
+		{
 			Keys: bson.D{{Key: "expires_at", Value: 1}},
 		},
 	}

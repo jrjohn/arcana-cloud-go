@@ -40,25 +40,25 @@ func DefaultWebSocketConfig() *WebSocketConfig {
 
 // Handler handles WebSocket connections
 type Handler struct {
-	config      *WebSocketConfig
-	hub         *Hub
-	upgrader    websocket.Upgrader
-	jwtProvider *security.JWTProvider
-	logger      *zap.Logger
+	config        *WebSocketConfig
+	hub           *Hub
+	upgrader      websocket.Upgrader
+	tokenVerifier *security.AccessTokenVerifier
+	logger        *zap.Logger
 }
 
 // NewHandler creates a new WebSocket handler
 func NewHandler(
 	config *WebSocketConfig,
 	hub *Hub,
-	jwtProvider *security.JWTProvider,
+	tokenVerifier *security.AccessTokenVerifier,
 	logger *zap.Logger,
 ) *Handler {
 	h := &Handler{
-		config:      config,
-		hub:         hub,
-		jwtProvider: jwtProvider,
-		logger:      logger,
+		config:        config,
+		hub:           hub,
+		tokenVerifier: tokenVerifier,
+		logger:        logger,
 	}
 
 	h.upgrader = websocket.Upgrader{
@@ -98,8 +98,8 @@ func (h *Handler) handleWebSocket(c *gin.Context) {
 	}
 
 	// Validate token if provided
-	if token != "" && h.jwtProvider != nil {
-		claims, err := h.jwtProvider.ValidateAccessToken(token)
+	if token != "" && h.tokenVerifier != nil {
+		claims, err := h.tokenVerifier.Verify(c.Request.Context(), token)
 		if err == nil {
 			userID = claims.UserID
 			username = claims.Username
@@ -123,7 +123,7 @@ func (h *Handler) handleWebSocket(c *gin.Context) {
 
 	// Send welcome message
 	client.Send(&Message{
-		Type: MessageTypeEvent,
+		Type:  MessageTypeEvent,
 		Event: "connected",
 		Data: map[string]interface{}{
 			"clientId": client.ID,
@@ -143,13 +143,13 @@ func (h *Handler) handleStatus(c *gin.Context) {
 	metrics := h.hub.GetMetrics()
 
 	c.JSON(http.StatusOK, gin.H{
-		"enabled":            h.config.Enabled,
-		"activeConnections":  metrics.ActiveConnections,
-		"totalConnections":   metrics.TotalConnections,
-		"totalMessages":      metrics.TotalMessages,
-		"totalBroadcasts":    metrics.TotalBroadcasts,
-		"activeRooms":        metrics.TotalRooms,
-		"onlineUsers":        len(h.hub.GetOnlineUsers()),
+		"enabled":           h.config.Enabled,
+		"activeConnections": metrics.ActiveConnections,
+		"totalConnections":  metrics.TotalConnections,
+		"totalMessages":     metrics.TotalMessages,
+		"totalBroadcasts":   metrics.TotalBroadcasts,
+		"activeRooms":       metrics.TotalRooms,
+		"onlineUsers":       len(h.hub.GetOnlineUsers()),
 	})
 }
 

@@ -27,9 +27,10 @@ type AuthService interface {
 	// RefreshToken generates new tokens using a refresh token
 	RefreshToken(ctx context.Context, req *request.RefreshTokenRequest) (*response.AuthResponse, error)
 
-	// Logout invalidates the current token
+	// Logout ends the session the token belongs to: its access and refresh tokens are refused from
+	// then on. Other sessions of the user go on. ErrInvalidToken when the token is not genuine.
 	Logout(ctx context.Context, token string) error
 
-	// LogoutAll invalidates all tokens for a user
+	// LogoutAll ends every session of a user
 	LogoutAll(ctx context.Context, userID uint) error
 }
