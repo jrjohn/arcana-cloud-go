@@ -1,5 +1,12 @@
 # Changelog
 
+## [1.5.5](https://github.com/jrjohn/arcana-cloud-go/compare/v1.5.4...v1.5.5) (2027-01-02)
+
+
+### Bug Fixes
+
+* end the session on sign-out ([#207](https://github.com/jrjohn/arcana-cloud-go/issues/207)) ([390ff9a](https://github.com/jrjohn/arcana-cloud-go/commit/390ff9a9b747f7a12f56fa12aaa1866add06e91e))
+
 ## [1.5.4](https://github.com/jrjohn/arcana-cloud-go/compare/v1.5.3...v1.5.4) (2026-12-30)
 
 
