@@ -23,6 +23,8 @@ type UserClaims struct {
 	Username string          `json:"username"`
 	Email    string          `json:"email"`
 	Role     entity.UserRole `json:"role"`
+	// SessionID names the sign-in this token belongs to; it stays the same when tokens are refreshed.
+	SessionID string `json:"sid,omitempty"`
 	jwt.RegisteredClaims
 }
 
@@ -44,14 +46,15 @@ func NewJWTProvider(cfg *config.JWTConfig) *JWTProvider {
 	}
 }
 
-// GenerateAccessToken generates a new access token for a user
-func (p *JWTProvider) GenerateAccessToken(user *entity.User) (string, error) {
+// GenerateAccessToken generates a new access token for a session of a user
+func (p *JWTProvider) GenerateAccessToken(user *entity.User, sessionID string) (string, error) {
 	now := time.Now()
 	claims := UserClaims{
-		UserID:   user.ID,
-		Username: user.Username,
-		Email:    user.Email,
-		Role:     user.Role,
+		UserID:    user.ID,
+		Username:  user.Username,
+		Email:     user.Email,
+		Role:      user.Role,
+		SessionID: sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Issuer:    p.issuer,
 			Subject:   user.Username,
@@ -82,14 +85,25 @@ func (p *JWTProvider) GenerateRefreshToken(user *entity.User) (string, time.Time
 	return tokenString, expiresAt, err
 }
 
-// ValidateAccessToken validates an access token and returns the claims
+// ValidateAccessToken checks the signature and the expiry of an access token and returns the
+// claims. It does not know whether the session was ended: requests are let in by
+// AccessTokenVerifier.
 func (p *JWTProvider) ValidateAccessToken(tokenString string) (*UserClaims, error) {
+	return p.parseAccessToken(tokenString)
+}
+
+// SessionOf returns the claims of a genuine access token, also of an expired one, to end its session.
+func (p *JWTProvider) SessionOf(tokenString string) (*UserClaims, error) {
+	return p.parseAccessToken(tokenString, jwt.WithoutClaimsValidation())
+}
+
+func (p *JWTProvider) parseAccessToken(tokenString string, options ...jwt.ParserOption) (*UserClaims, error) {
 	token, err := jwt.ParseWithClaims(tokenString, &UserClaims{}, func(token *jwt.Token) (any, error) {
 		if _, ok := token.Method.(*jwt.SigningMethodHMAC); !ok {
 			return nil, ErrInvalidSignature
 		}
 		return p.secret, nil
-	})
+	}, options...)
 
 	if err != nil {
 		if errors.Is(err, jwt.ErrTokenExpired) {

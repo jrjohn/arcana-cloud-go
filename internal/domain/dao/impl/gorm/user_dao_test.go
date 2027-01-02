@@ -408,8 +408,11 @@ func TestRefreshTokenDAO_Operations(t *testing.T) {
 	assert.Equal(t, user.ID, found.UserID)
 
 	// Revoke token
-	err = dao.RevokeByToken(ctx, "test-refresh-token-123")
-	assert.NoError(t, err)
+	for _, want := range []bool{true, false} { // the second call finds it revoked
+		revoked, err := dao.RevokeByToken(ctx, "test-refresh-token-123")
+		assert.NoError(t, err)
+		assert.Equal(t, want, revoked)
+	}
 
 	// Should not find revoked token
 	notFound, err := dao.FindByToken(ctx, "test-refresh-token-123")
@@ -458,6 +461,35 @@ func TestRefreshTokenDAO_Operations(t *testing.T) {
 	assert.NoError(t, err)
 	assert.GreaterOrEqual(t, len(tokens), 0)
 	assert.GreaterOrEqual(t, total, int64(0))
+}
+
+func TestRefreshTokenDAO_Sessions(t *testing.T) {
+	dao := NewRefreshTokenDAO(setupTestDB(t))
+	ctx := context.Background()
+	add := func(token, session string, lifetime time.Duration) {
+		require.NoError(t, dao.Create(ctx, &entity.RefreshToken{
+			UserID: 1, Token: token, SessionID: session, ExpiresAt: time.Now().Add(lifetime)}))
+	}
+	active := func(session string) bool {
+		active, err := dao.IsSessionActive(ctx, session)
+		require.NoError(t, err)
+		return active
+	}
+	add("phone-1", "phone", time.Hour)
+	add("phone-2", "phone", time.Hour)
+	add("laptop-1", "laptop", time.Hour)
+	add("old-1", "old", -time.Hour)
+	assert.True(t, active("phone"))
+	assert.False(t, active("old"), "expired")
+	assert.False(t, active("unknown"))
+
+	_, err := dao.RevokeByToken(ctx, "phone-1")
+	require.NoError(t, err)
+	assert.True(t, active("phone"), "one token of the session is left")
+
+	require.NoError(t, dao.RevokeBySessionID(ctx, "phone"))
+	assert.False(t, active("phone"))
+	assert.True(t, active("laptop"), "another session of the user")
 }
 
 func TestPluginDAO_Operations(t *testing.T) {

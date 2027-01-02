@@ -134,6 +134,7 @@ enforced).
 | **Database** | Multi-database DAO (MySQL, PostgreSQL via GORM; MongoDB) selected by config |
 | **Protocol** | Dual-protocol: HTTP REST (Gin) + gRPC (Protocol Buffers) |
 | **Security** | JWT authentication with access/refresh tokens |
+| **Security** | Signing out ends the session: its access and refresh tokens are refused, other devices stay signed in |
 | **Security** | bcrypt password hashing |
 | **Security** | CORS middleware: only the origins in `ARCANA_SERVER_CORS_ALLOWED_ORIGINS` (comma separated; default none); `*` never allows credentials |
 | **Security** | Request validation via Gin binding tags |
@@ -250,6 +251,21 @@ kubectl apply -k deployment/kubernetes/layered/
 | POST | `/api/v1/auth/login` | Login with credentials |
 | POST | `/api/v1/auth/refresh` | Refresh access token |
 | POST | `/api/v1/auth/logout` | Logout current session |
+| POST | `/api/v1/auth/logout-all` | Logout all sessions of the user |
+
+Each sign-in is a session, stored in `refresh_tokens`:
+
+- **Logout** ends the session of the token in the `Authorization` header: its access token and its
+  refresh token are answered 401 from then on. An expired access token can still end its session.
+  Other sessions of the user go on; `logout-all` ends them too.
+- **Several servers on one database:** the server that handles the logout refuses the tokens at
+  once, the others within 5 seconds (each remembers for that long that a session is active).
+- **If the database cannot be reached**, nobody is let in on a guess: requests with an access token
+  are answered 503, at the latest when those 5 seconds are over, and logging out answers 500.
+- **A refresh token works once.** The refreshed tokens belong to the same session.
+- **Upgrading from a version without stored sessions:** access tokens issued before are answered
+  401; refreshing with the refresh token gives new ones, so nobody has to sign in again. The column
+  `session_id` is added at start-up. Upgrade all servers that share a database together.
 
 ### Users
 

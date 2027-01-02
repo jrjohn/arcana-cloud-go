@@ -7,13 +7,17 @@ import (
 	"time"
 
 	"go.uber.org/zap"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
 
 	"github.com/jrjohn/arcana-cloud-go/api/proto/pb"
+	"github.com/jrjohn/arcana-cloud-go/internal/config"
+	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
 	domainservice "github.com/jrjohn/arcana-cloud-go/internal/domain/service"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/request"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/response"
 	"github.com/jrjohn/arcana-cloud-go/internal/security"
-	"github.com/jrjohn/arcana-cloud-go/internal/config"
+	"github.com/jrjohn/arcana-cloud-go/internal/testutil/mocks"
 )
 
 func newTestJWT() *security.JWTProvider {
@@ -55,11 +59,11 @@ func newAuthResp() *response.AuthResponse {
 
 // mockAuthService is a simple mock for auth service
 type mockAuthService struct {
-	registerFn      func(ctx context.Context, req *request.RegisterRequest) (*response.AuthResponse, error)
-	loginFn         func(ctx context.Context, req *request.LoginRequest) (*response.AuthResponse, error)
-	refreshTokenFn  func(ctx context.Context, req *request.RefreshTokenRequest) (*response.AuthResponse, error)
-	logoutFn        func(ctx context.Context, token string) error
-	logoutAllFn     func(ctx context.Context, userID uint) error
+	registerFn     func(ctx context.Context, req *request.RegisterRequest) (*response.AuthResponse, error)
+	loginFn        func(ctx context.Context, req *request.LoginRequest) (*response.AuthResponse, error)
+	refreshTokenFn func(ctx context.Context, req *request.RefreshTokenRequest) (*response.AuthResponse, error)
+	logoutFn       func(ctx context.Context, token string) error
+	logoutAllFn    func(ctx context.Context, userID uint) error
 }
 
 func (m *mockAuthService) Register(ctx context.Context, req *request.RegisterRequest) (*response.AuthResponse, error) {
@@ -99,10 +103,10 @@ func (m *mockAuthService) LogoutAll(ctx context.Context, userID uint) error {
 
 func TestNewAuthServiceServer(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	if server == nil {
 		t.Error("NewAuthServiceServer() returned nil")
 	}
@@ -110,20 +114,20 @@ func TestNewAuthServiceServer(t *testing.T) {
 
 func TestAuthServiceServer_Register_Success(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{
 		registerFn: func(ctx context.Context, req *request.RegisterRequest) (*response.AuthResponse, error) {
 			return newAuthResp(), nil
 		},
 	}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.RegisterRequest{
-		Username:  "testuser",
-		Email:     "test@example.com",
-		Password:  "password123",
+		Username: "testuser",
+		Email:    "test@example.com",
+		Password: "password123",
 	}
 
 	resp, err := server.Register(ctx, req)
@@ -140,14 +144,14 @@ func TestAuthServiceServer_Register_Success(t *testing.T) {
 
 func TestAuthServiceServer_Register_Error(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{
 		registerFn: func(ctx context.Context, req *request.RegisterRequest) (*response.AuthResponse, error) {
 			return nil, domainservice.ErrUserAlreadyExists
 		},
 	}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.RegisterRequest{
@@ -164,10 +168,10 @@ func TestAuthServiceServer_Register_Error(t *testing.T) {
 
 func TestAuthServiceServer_Login_Success(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.LoginRequest{
@@ -186,14 +190,14 @@ func TestAuthServiceServer_Login_Success(t *testing.T) {
 
 func TestAuthServiceServer_Login_InvalidCredentials(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{
 		loginFn: func(ctx context.Context, req *request.LoginRequest) (*response.AuthResponse, error) {
 			return nil, domainservice.ErrInvalidCredentials
 		},
 	}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.LoginRequest{
@@ -209,10 +213,10 @@ func TestAuthServiceServer_Login_InvalidCredentials(t *testing.T) {
 
 func TestAuthServiceServer_RefreshToken_Success(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.RefreshTokenRequest{
@@ -230,14 +234,14 @@ func TestAuthServiceServer_RefreshToken_Success(t *testing.T) {
 
 func TestAuthServiceServer_RefreshToken_InvalidToken(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{
 		refreshTokenFn: func(ctx context.Context, req *request.RefreshTokenRequest) (*response.AuthResponse, error) {
 			return nil, domainservice.ErrInvalidToken
 		},
 	}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.RefreshTokenRequest{
@@ -252,10 +256,10 @@ func TestAuthServiceServer_RefreshToken_InvalidToken(t *testing.T) {
 
 func TestAuthServiceServer_Logout_Success(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.LogoutRequest{Token: "test-token"}
@@ -270,14 +274,14 @@ func TestAuthServiceServer_Logout_Success(t *testing.T) {
 
 func TestAuthServiceServer_Logout_Error(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{
 		logoutFn: func(ctx context.Context, token string) error {
 			return errors.New("logout error")
 		},
 	}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.LogoutRequest{Token: "test-token"}
@@ -289,10 +293,10 @@ func TestAuthServiceServer_Logout_Error(t *testing.T) {
 
 func TestAuthServiceServer_LogoutAll_Success(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.LogoutAllRequest{UserId: 1}
@@ -307,14 +311,14 @@ func TestAuthServiceServer_LogoutAll_Success(t *testing.T) {
 
 func TestAuthServiceServer_LogoutAll_Error(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{
 		logoutAllFn: func(ctx context.Context, userID uint) error {
 			return errors.New("logout all error")
 		},
 	}
 
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.LogoutAllRequest{UserId: 1}
@@ -326,9 +330,9 @@ func TestAuthServiceServer_LogoutAll_Error(t *testing.T) {
 
 func TestAuthServiceServer_ValidateToken_Valid(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{}
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	// Test with invalid token
@@ -344,9 +348,9 @@ func TestAuthServiceServer_ValidateToken_Valid(t *testing.T) {
 
 func TestAuthServiceServer_ValidateToken_InvalidToken(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{}
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 	ctx := context.Background()
 
 	req := &pb.ValidateTokenRequest{Token: "bad-token"}
@@ -359,11 +363,38 @@ func TestAuthServiceServer_ValidateToken_InvalidToken(t *testing.T) {
 	}
 }
 
+// A session that cannot be looked up is an error, not a valid token.
+func TestAuthServiceServer_ValidateToken_ChecksTheSession(t *testing.T) {
+	provider := newTestJWT()
+	token, err := provider.GenerateAccessToken(&entity.User{ID: 1, Username: "u"}, "session")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for name, tc := range map[string]struct {
+		active bool
+		err    error
+		code   codes.Code
+	}{
+		"active":  {true, nil, codes.OK},
+		"ended":   {false, nil, codes.OK},
+		"unknown": {false, errors.New("gone"), codes.Unavailable},
+	} {
+		t.Run(name, func(t *testing.T) {
+			store := mocks.SessionStoreFunc(func(context.Context, string) (bool, error) { return tc.active, tc.err })
+			server := NewAuthServiceServer(&mockAuthService{}, security.NewAccessTokenVerifier(provider, store), newTestLogger())
+			resp, err := server.ValidateToken(t.Context(), &pb.ValidateTokenRequest{Token: token})
+			if status.Code(err) != tc.code || resp.GetValid() != tc.active {
+				t.Errorf("ValidateToken() = %v, %v; want valid %v, code %v", resp, err, tc.active, tc.code)
+			}
+		})
+	}
+}
+
 func TestAuthServiceServer_MapError_AllCases(t *testing.T) {
 	logger := newTestLogger()
-	jwtProvider := newTestJWT()
+	tokenVerifier := security.NewAccessTokenVerifier(newTestJWT(), mocks.EverySessionActive)
 	svc := &mockAuthService{}
-	server := NewAuthServiceServer(svc, jwtProvider, logger)
+	server := NewAuthServiceServer(svc, tokenVerifier, logger)
 
 	tests := []struct {
 		name string

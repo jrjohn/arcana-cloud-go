@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/google/uuid"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/dao"
 	gormdao "github.com/jrjohn/arcana-cloud-go/internal/domain/dao/impl/gorm"
 	mongodao "github.com/jrjohn/arcana-cloud-go/internal/domain/dao/impl/mongo"
@@ -415,13 +416,51 @@ func runRefreshTokenDAOTests(t *testing.T, userDAO dao.UserDAO, tokenDAO dao.Ref
 		}
 		require.NoError(t, tokenDAO.Create(ctx, token))
 
-		err := tokenDAO.RevokeByToken(ctx, tokenValue)
-		require.NoError(t, err)
+		for _, want := range []bool{true, false} { // the second call finds it revoked
+			revoked, err := tokenDAO.RevokeByToken(ctx, tokenValue)
+			require.NoError(t, err)
+			assert.Equal(t, want, revoked)
+		}
 
 		// Revoked tokens should not be found
 		found, err := tokenDAO.FindByToken(ctx, tokenValue)
 		require.NoError(t, err)
 		assert.Nil(t, found)
+	})
+
+	t.Run("Sessions", func(t *testing.T) {
+		phone, laptop, old := uuid.NewString(), uuid.NewString(), uuid.NewString()
+		add := func(session string, lifetime time.Duration) string {
+			token := "session_" + uuid.NewString()
+			require.NoError(t, tokenDAO.Create(ctx, &entity.RefreshToken{
+				UserID: user.ID, Token: token, SessionID: session, ExpiresAt: time.Now().Add(lifetime)}))
+			return token
+		}
+		active := func(session string) bool {
+			active, err := tokenDAO.IsSessionActive(ctx, session)
+			require.NoError(t, err)
+			return active
+		}
+		first := add(phone, time.Hour)
+		second := add(phone, time.Hour)
+		add(laptop, time.Hour)
+		add(old, -time.Hour)
+		assert.False(t, active(old), "expired")
+		assert.False(t, active(uuid.NewString()), "unknown")
+		_, err := tokenDAO.DeleteExpired(ctx, time.Now()) // the next subtests count the expired ones
+		require.NoError(t, err)
+
+		_, err = tokenDAO.RevokeByToken(ctx, first)
+		require.NoError(t, err)
+		assert.True(t, active(phone), "one token of the session is left")
+		found, err := tokenDAO.FindByToken(ctx, second)
+		require.NoError(t, err)
+		require.NotNil(t, found)
+		assert.Equal(t, phone, found.SessionID)
+
+		require.NoError(t, tokenDAO.RevokeBySessionID(ctx, phone))
+		assert.False(t, active(phone))
+		assert.True(t, active(laptop), "another session of the user")
 	})
 
 	t.Run("RevokeAllByUserID", func(t *testing.T) {

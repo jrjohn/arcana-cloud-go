@@ -45,7 +45,7 @@ func setupSecurityService(t *testing.T) (*security.SecurityService, *security.JW
 }
 
 func setupAuthMiddleware(t *testing.T, jwtProvider *security.JWTProvider, securityService *security.SecurityService) *middleware.AuthMiddleware {
-	return middleware.NewAuthMiddleware(jwtProvider, securityService)
+	return middleware.NewAuthMiddleware(security.NewAccessTokenVerifier(jwtProvider, mocks.EverySessionActive), securityService)
 }
 
 // Auth Controller Tests
@@ -352,39 +352,42 @@ func TestAuthController_RefreshToken_InternalError(t *testing.T) {
 }
 
 func TestAuthController_Logout(t *testing.T) {
-	authService := mocks.NewMockAuthService()
-	securityService, jwtProvider := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
+	for name, tc := range map[string]struct {
+		header string
+		err    error
+		token  string
+		want   int
+	}{
+		"signed in":      {"Bearer test-token", nil, "test-token", http.StatusOK},
+		"lower case":     {"bearer test-token", nil, "test-token", http.StatusOK},
+		"no token":       {"", nil, "", http.StatusUnauthorized},
+		"other scheme":   {"Basic dTpw", nil, "", http.StatusUnauthorized},
+		"not genuine":    {"Bearer test-token", service.ErrInvalidToken, "test-token", http.StatusUnauthorized},
+		"database error": {"Bearer test-token", errors.New("gone"), "test-token", http.StatusInternalServerError},
+	} {
+		t.Run(name, func(t *testing.T) {
+			var ended string
+			authService := mocks.NewMockAuthService()
+			authService.LogoutFunc = func(_ context.Context, token string) error {
+				ended = token
+				return tc.err
+			}
+			securityService, jwtProvider := setupSecurityService(t)
+			controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
+			router := setupTestRouter()
+			router.POST("/auth/logout", controller.Logout)
 
-	router := setupTestRouter()
-	router.POST("/auth/logout", controller.Logout)
+			req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
+			if tc.header != "" {
+				req.Header.Set("Authorization", tc.header)
+			}
+			w := httptest.NewRecorder()
+			router.ServeHTTP(w, req)
 
-	req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
-	req.Header.Set("Authorization", "Bearer test-token")
-	w := httptest.NewRecorder()
-
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Logout() status = %v, want %v", w.Code, http.StatusOK)
-	}
-}
-
-func TestAuthController_Logout_NoToken(t *testing.T) {
-	authService := mocks.NewMockAuthService()
-	securityService, jwtProvider := setupSecurityService(t)
-	controller := NewAuthController(authService, securityService, setupAuthMiddleware(t, jwtProvider, securityService))
-
-	router := setupTestRouter()
-	router.POST("/auth/logout", controller.Logout)
-
-	req := httptest.NewRequest(http.MethodPost, "/auth/logout", nil)
-	w := httptest.NewRecorder()
-
-	router.ServeHTTP(w, req)
-
-	if w.Code != http.StatusOK {
-		t.Errorf("Logout() status = %v, want %v", w.Code, http.StatusOK)
+			if w.Code != tc.want || ended != tc.token {
+				t.Errorf("Logout() = %d for token %q, want %d for %q", w.Code, ended, tc.want, tc.token)
+			}
+		})
 	}
 }
 

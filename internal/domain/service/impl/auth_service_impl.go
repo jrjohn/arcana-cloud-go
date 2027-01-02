@@ -3,6 +3,8 @@ package impl
 import (
 	"context"
 
+	"github.com/google/uuid"
+
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/repository"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/service"
@@ -16,6 +18,7 @@ type authService struct {
 	userRepo         repository.UserRepository
 	refreshTokenRepo repository.RefreshTokenRepository
 	jwtProvider      *security.JWTProvider
+	tokenVerifier    *security.AccessTokenVerifier
 	passwordHasher   *security.PasswordHasher
 }
 
@@ -24,12 +27,14 @@ func NewAuthService(
 	userRepo repository.UserRepository,
 	refreshTokenRepo repository.RefreshTokenRepository,
 	jwtProvider *security.JWTProvider,
+	tokenVerifier *security.AccessTokenVerifier,
 	passwordHasher *security.PasswordHasher,
 ) service.AuthService {
 	return &authService{
 		userRepo:         userRepo,
 		refreshTokenRepo: refreshTokenRepo,
 		jwtProvider:      jwtProvider,
+		tokenVerifier:    tokenVerifier,
 		passwordHasher:   passwordHasher,
 	}
 }
@@ -75,7 +80,7 @@ func (s *authService) Register(ctx context.Context, req *request.RegisterRequest
 	}
 
 	// Generate tokens
-	return s.generateAuthResponse(ctx, user)
+	return s.generateAuthResponse(ctx, user, uuid.NewString())
 }
 
 func (s *authService) Login(ctx context.Context, req *request.LoginRequest) (*response.AuthResponse, error) {
@@ -99,7 +104,7 @@ func (s *authService) Login(ctx context.Context, req *request.LoginRequest) (*re
 	}
 
 	// Generate tokens
-	return s.generateAuthResponse(ctx, user)
+	return s.generateAuthResponse(ctx, user, uuid.NewString())
 }
 
 func (s *authService) RefreshToken(ctx context.Context, req *request.RefreshTokenRequest) (*response.AuthResponse, error) {
@@ -118,11 +123,6 @@ func (s *authService) RefreshToken(ctx context.Context, req *request.RefreshToke
 		return nil, service.ErrInvalidToken
 	}
 
-	// Revoke the old refresh token
-	if err := s.refreshTokenRepo.RevokeByToken(ctx, req.RefreshToken); err != nil {
-		return nil, err
-	}
-
 	// Get the user
 	user, err := s.userRepo.GetByID(ctx, refreshToken.UserID)
 	if err != nil {
@@ -137,21 +137,72 @@ func (s *authService) RefreshToken(ctx context.Context, req *request.RefreshToke
 		return nil, service.ErrUserInactive
 	}
 
-	// Generate new tokens
-	return s.generateAuthResponse(ctx, user)
+	// Generate new tokens in the same session
+	sessionID := refreshToken.SessionID
+	if sessionID == "" { // issued before sessions were stored
+		sessionID = uuid.NewString()
+	}
+	authResp, err := s.generateAuthResponse(ctx, user, sessionID)
+	if err != nil {
+		return nil, err
+	}
+
+	// The old refresh token works once. It is revoked last, so that the session is active all the
+	// time. Another request that was faster, a refresh or a logout, makes this one fail.
+	revoked, err := s.refreshTokenRepo.RevokeByToken(ctx, req.RefreshToken)
+	if err != nil {
+		return nil, err
+	}
+	if !revoked {
+		if _, err := s.refreshTokenRepo.RevokeByToken(ctx, authResp.RefreshToken); err != nil {
+			return nil, err
+		}
+		return nil, service.ErrInvalidToken
+	}
+	return authResp, nil
 }
 
+// Logout ends the session of an access token, also of an expired one, or of a refresh token.
 func (s *authService) Logout(ctx context.Context, token string) error {
-	return s.refreshTokenRepo.RevokeByToken(ctx, token)
+	claims, err := s.jwtProvider.SessionOf(token)
+	if err != nil {
+		return service.ErrInvalidToken
+	}
+	sessionID := claims.SessionID
+	if sessionID == "" {
+		refreshToken, err := s.refreshTokenRepo.GetByToken(ctx, token)
+		if err != nil {
+			return err
+		}
+		if refreshToken == nil {
+			return service.ErrInvalidToken
+		}
+		if refreshToken.SessionID == "" { // issued before sessions were stored
+			_, err := s.refreshTokenRepo.RevokeByToken(ctx, token)
+			return err
+		}
+		sessionID = refreshToken.SessionID
+	}
+
+	if err := s.refreshTokenRepo.RevokeBySessionID(ctx, sessionID); err != nil {
+		return err
+	}
+	s.tokenVerifier.ForgetSession(sessionID)
+	return nil
 }
 
+// LogoutAll ends every session of the user.
 func (s *authService) LogoutAll(ctx context.Context, userID uint) error {
-	return s.refreshTokenRepo.RevokeAllByUserID(ctx, userID)
+	if err := s.refreshTokenRepo.RevokeAllByUserID(ctx, userID); err != nil {
+		return err
+	}
+	s.tokenVerifier.ForgetUser(userID)
+	return nil
 }
 
-func (s *authService) generateAuthResponse(ctx context.Context, user *entity.User) (*response.AuthResponse, error) {
+func (s *authService) generateAuthResponse(ctx context.Context, user *entity.User, sessionID string) (*response.AuthResponse, error) {
 	// Generate access token
-	accessToken, err := s.jwtProvider.GenerateAccessToken(user)
+	accessToken, err := s.jwtProvider.GenerateAccessToken(user, sessionID)
 	if err != nil {
 		return nil, err
 	}
@@ -166,6 +217,7 @@ func (s *authService) generateAuthResponse(ctx context.Context, user *entity.Use
 	refreshToken := &entity.RefreshToken{
 		UserID:    user.ID,
 		Token:     refreshTokenString,
+		SessionID: sessionID,
 		ExpiresAt: expiresAt,
 	}
 	if err := s.refreshTokenRepo.Create(ctx, refreshToken); err != nil {

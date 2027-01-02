@@ -12,6 +12,7 @@ type RefreshTokenDocument struct {
 	NumericID uint          `bson:"numeric_id"` // For compatibility with SQL-based IDs
 	UserID    uint          `bson:"user_id"`    // References UserDocument.NumericID
 	Token     string        `bson:"token"`
+	SessionID string        `bson:"session_id"`
 	ExpiresAt time.Time     `bson:"expires_at"`
 	Revoked   bool          `bson:"revoked"`
 	CreatedAt time.Time     `bson:"created_at"`

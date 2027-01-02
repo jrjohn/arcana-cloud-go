@@ -37,9 +37,11 @@ func (User) TableName() string {
 
 // RefreshToken represents a refresh token for JWT authentication
 type RefreshToken struct {
-	ID        uint           `gorm:"primaryKey;autoIncrement" json:"id"`
-	UserID    uint           `gorm:"index;not null" json:"user_id"`
-	Token     string         `gorm:"uniqueIndex;size:500;not null" json:"token"`
+	ID     uint   `gorm:"primaryKey;autoIncrement" json:"id"`
+	UserID uint   `gorm:"index;not null" json:"user_id"`
+	Token  string `gorm:"uniqueIndex;size:500;not null" json:"token"`
+	// SessionID is the sign-in the token belongs to. Each refresh stores a new token under the same one.
+	SessionID string         `gorm:"index;size:36;not null;default:''" json:"session_id"`
 	ExpiresAt time.Time      `gorm:"not null" json:"expires_at"`
 	Revoked   bool           `gorm:"default:false" json:"revoked"`
 	CreatedAt time.Time      `gorm:"autoCreateTime" json:"created_at"`

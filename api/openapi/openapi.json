@@ -949,6 +949,16 @@
                             }
                         },
                         "description": "OK"
+                    },
+                    "401": {
+                        "content": {
+                            "application/json": {
+                                "schema": {
+                                    "$ref": "#/components/schemas/response.ApiResponse-any"
+                                }
+                            }
+                        },
+                        "description": "Unauthorized"
                     }
                 },
                 "security": [

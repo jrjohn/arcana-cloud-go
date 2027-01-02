@@ -17,16 +17,16 @@ type MockUserRepository struct {
 	nextID uint
 
 	// Error injection
-	CreateErr              error
-	GetByIDErr             error
-	GetByUsernameErr       error
-	GetByEmailErr          error
+	CreateErr               error
+	GetByIDErr              error
+	GetByUsernameErr        error
+	GetByEmailErr           error
 	GetByUsernameOrEmailErr error
-	UpdateErr              error
-	DeleteErr              error
-	ListErr                error
-	ExistsByUsernameErr    error
-	ExistsByEmailErr       error
+	UpdateErr               error
+	DeleteErr               error
+	ListErr                 error
+	ExistsByUsernameErr     error
+	ExistsByEmailErr        error
 }
 
 var _ repository.UserRepository = (*MockUserRepository)(nil)
@@ -202,6 +202,8 @@ type MockRefreshTokenRepository struct {
 	GetByTokenErr        error
 	RevokeByTokenErr     error
 	RevokeAllByUserIDErr error
+	RevokeBySessionIDErr error
+	IsSessionActiveErr   error
 	DeleteExpiredErr     error
 }
 
@@ -240,19 +242,47 @@ func (r *MockRefreshTokenRepository) GetByToken(ctx context.Context, token strin
 	return nil, nil
 }
 
-func (r *MockRefreshTokenRepository) RevokeByToken(ctx context.Context, token string) error {
+func (r *MockRefreshTokenRepository) RevokeByToken(ctx context.Context, token string) (bool, error) {
 	if r.RevokeByTokenErr != nil {
-		return r.RevokeByTokenErr
+		return false, r.RevokeByTokenErr
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	for _, rt := range r.tokens {
-		if rt.Token == token {
+		if rt.Token == token && !rt.Revoked {
 			rt.Revoked = true
-			return nil
+			return true, nil
+		}
+	}
+	return false, nil
+}
+
+func (r *MockRefreshTokenRepository) RevokeBySessionID(ctx context.Context, sessionID string) error {
+	if r.RevokeBySessionIDErr != nil {
+		return r.RevokeBySessionIDErr
+	}
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	for _, rt := range r.tokens {
+		if rt.SessionID == sessionID {
+			rt.Revoked = true
 		}
 	}
 	return nil
+}
+
+func (r *MockRefreshTokenRepository) IsSessionActive(ctx context.Context, sessionID string) (bool, error) {
+	if r.IsSessionActiveErr != nil {
+		return false, r.IsSessionActiveErr
+	}
+	r.mu.RLock()
+	defer r.mu.RUnlock()
+	for _, rt := range r.tokens {
+		if rt.SessionID == sessionID && rt.IsValid() {
+			return true, nil
+		}
+	}
+	return false, nil
 }
 
 func (r *MockRefreshTokenRepository) RevokeAllByUserID(ctx context.Context, userID uint) error {
@@ -310,17 +340,17 @@ type MockPluginRepository struct {
 	nextID  uint
 
 	// Error injection
-	CreateErr       error
-	GetByIDErr      error
-	GetByKeyErr     error
-	UpdateErr       error
-	DeleteErr       error
-	DeleteByKeyErr  error
-	ListErr         error
-	ListByStateErr  error
-	ListEnabledErr  error
-	ExistsByKeyErr  error
-	UpdateStateErr  error
+	CreateErr      error
+	GetByIDErr     error
+	GetByKeyErr    error
+	UpdateErr      error
+	DeleteErr      error
+	DeleteByKeyErr error
+	ListErr        error
+	ListByStateErr error
+	ListEnabledErr error
+	ExistsByKeyErr error
+	UpdateStateErr error
 }
 
 var _ repository.PluginRepository = (*MockPluginRepository)(nil)

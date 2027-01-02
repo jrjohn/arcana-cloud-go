@@ -13,8 +13,8 @@ var MiddlewareModule = fx.Module("middleware",
 )
 
 func provideAuthMiddleware(
-	jwtProvider *security.JWTProvider,
+	tokenVerifier *security.AccessTokenVerifier,
 	securityService *security.SecurityService,
 ) *middleware.AuthMiddleware {
-	return middleware.NewAuthMiddleware(jwtProvider, securityService)
+	return middleware.NewAuthMiddleware(tokenVerifier, securityService)
 }

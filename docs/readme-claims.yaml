@@ -47,6 +47,16 @@ claims:
       - internal/security/jwt_test.go
       - TestJWTProvider_GenerateAccessToken
       - TestJWTProvider_ValidateRefreshToken_Expired
+  - id: session-logout
+    readme: "Signing out ends the session"
+    wired:
+      - symbol: NewAccessTokenVerifier
+        from: internal/di/security.go
+    tests:
+      - internal/di/sessions_test.go
+      - TestLogout_EndsTheSessionOfThisDeviceOnly
+      - TestSessions_DatabaseGone_RefusesInsteadOfLettingIn
+      - TestIntegration_Layered_Logout_ReachesTheOtherServers
   - id: bcrypt
     readme: "bcrypt password hashing"
     wired:

@@ -4,12 +4,14 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"testing/synctest"
 	"time"
 
 	"github.com/jrjohn/arcana-cloud-go/internal/config"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/entity"
 	"github.com/jrjohn/arcana-cloud-go/internal/domain/service"
 	"github.com/jrjohn/arcana-cloud-go/internal/dto/request"
+	"github.com/jrjohn/arcana-cloud-go/internal/dto/response"
 	"github.com/jrjohn/arcana-cloud-go/internal/security"
 	"github.com/jrjohn/arcana-cloud-go/internal/testutil/mocks"
 )
@@ -27,7 +29,8 @@ func setupAuthService(t *testing.T) (service.AuthService, *mocks.MockUserReposit
 	jwtProvider := security.NewJWTProvider(jwtConfig)
 	passwordHasher := security.NewPasswordHasher()
 
-	authService := NewAuthService(userRepo, refreshTokenRepo, jwtProvider, passwordHasher)
+	authService := NewAuthService(userRepo, refreshTokenRepo, jwtProvider,
+		security.NewAccessTokenVerifier(jwtProvider, refreshTokenRepo), passwordHasher)
 	return authService, userRepo, refreshTokenRepo
 }
 
@@ -683,34 +686,136 @@ func TestAuthService_RefreshToken_GetUserError(t *testing.T) {
 	}
 }
 
-func TestAuthService_Logout(t *testing.T) {
-	authService, _, refreshTokenRepo := setupAuthService(t)
-	ctx := context.Background()
-
-	// Add a token
-	refreshTokenRepo.AddToken(&entity.RefreshToken{
-		UserID:    1,
-		Token:     "test-token",
-		ExpiresAt: time.Now().Add(24 * time.Hour),
-		Revoked:   false,
-	})
-
-	err := authService.Logout(ctx, "test-token")
+func registerForSession(t *testing.T, auth service.AuthService) *response.AuthResponse {
+	t.Helper()
+	resp, err := auth.Register(t.Context(), &request.RegisterRequest{
+		Username: "session", Email: "session@example.com", Password: "password123"})
 	if err != nil {
-		t.Errorf("Logout() error = %v", err)
+		t.Fatal(err)
+	}
+	return resp
+}
+
+func refreshError(t *testing.T, auth service.AuthService, token string) error {
+	t.Helper()
+	_, err := auth.RefreshToken(t.Context(), &request.RefreshTokenRequest{RefreshToken: token})
+	return err
+}
+
+// Either token of a session ends it.
+func TestAuthService_Logout(t *testing.T) {
+	for name, pick := range map[string]func(*response.AuthResponse) string{
+		"access token":  func(r *response.AuthResponse) string { return r.AccessToken },
+		"refresh token": func(r *response.AuthResponse) string { return r.RefreshToken },
+	} {
+		t.Run(name, func(t *testing.T) {
+			auth, _, _ := setupAuthService(t)
+			session := registerForSession(t, auth)
+			if err := auth.Logout(t.Context(), pick(session)); err != nil {
+				t.Fatalf("Logout() error = %v", err)
+			}
+			if err := refreshError(t, auth, session.RefreshToken); !errors.Is(err, service.ErrInvalidToken) {
+				t.Errorf("RefreshToken() after Logout() error = %v, want ErrInvalidToken", err)
+			}
+		})
+	}
+}
+
+func TestAuthService_Logout_ExpiredAccessTokenEndsItsSession(t *testing.T) {
+	synctest.Test(t, func(t *testing.T) {
+		auth, _, _ := setupAuthService(t)
+		session := registerForSession(t, auth)
+		time.Sleep(time.Hour) // the access token lasts 15 minutes, the refresh token a day
+		if err := auth.Logout(t.Context(), session.AccessToken); err != nil {
+			t.Fatalf("Logout() error = %v", err)
+		}
+		if err := refreshError(t, auth, session.RefreshToken); !errors.Is(err, service.ErrInvalidToken) {
+			t.Errorf("RefreshToken() after Logout() error = %v, want ErrInvalidToken", err)
+		}
+	})
+}
+
+// A refresh token from before sessions were stored still works, and can be logged out.
+func TestAuthService_TokenFromBeforeSessions(t *testing.T) {
+	auth, _, repo := setupAuthService(t)
+	session := registerForSession(t, auth)
+	stored, err := repo.GetByToken(t.Context(), session.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	stored.SessionID = ""
+	refreshed, err := auth.RefreshToken(t.Context(), &request.RefreshTokenRequest{RefreshToken: session.RefreshToken})
+	if err != nil {
+		t.Fatalf("RefreshToken() error = %v", err)
+	}
+	next, err := repo.GetByToken(t.Context(), refreshed.RefreshToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if next.SessionID == "" {
+		t.Error("the refreshed token has no session")
+	}
+
+	next.SessionID = ""
+	if err := auth.Logout(t.Context(), refreshed.RefreshToken); err != nil {
+		t.Fatalf("Logout() error = %v", err)
+	}
+	if err := refreshError(t, auth, refreshed.RefreshToken); !errors.Is(err, service.ErrInvalidToken) {
+		t.Errorf("RefreshToken() after Logout() error = %v, want ErrInvalidToken", err)
+	}
+}
+
+func TestAuthService_Logout_NotAToken(t *testing.T) {
+	auth, _, _ := setupAuthService(t)
+	if err := auth.Logout(t.Context(), "test-token"); !errors.Is(err, service.ErrInvalidToken) {
+		t.Errorf("Logout() error = %v, want ErrInvalidToken", err)
 	}
 }
 
 func TestAuthService_Logout_Error(t *testing.T) {
-	authService, _, refreshTokenRepo := setupAuthService(t)
-	ctx := context.Background()
+	auth, _, repo := setupAuthService(t)
+	session := registerForSession(t, auth)
+	repo.RevokeBySessionIDErr = errors.New("revoke error")
+	if err := auth.Logout(t.Context(), session.AccessToken); !errors.Is(err, repo.RevokeBySessionIDErr) {
+		t.Errorf("Logout() error = %v, want %v", err, repo.RevokeBySessionIDErr)
+	}
+}
 
-	expectedErr := errors.New("revoke error")
-	refreshTokenRepo.RevokeByTokenErr = expectedErr
+// logoutDuringRefresh ends the session between the two steps of a refresh.
+type logoutDuringRefresh struct {
+	*mocks.MockRefreshTokenRepository
+	armed bool
+}
 
-	err := authService.Logout(ctx, "test-token")
-	if !errors.Is(err, expectedErr) {
-		t.Errorf("Logout() error = %v, want %v", err, expectedErr)
+func (r *logoutDuringRefresh) Create(ctx context.Context, token *entity.RefreshToken) error {
+	if r.armed {
+		r.armed = false
+		if err := r.RevokeBySessionID(ctx, token.SessionID); err != nil {
+			return err
+		}
+	}
+	return r.MockRefreshTokenRepository.Create(ctx, token)
+}
+
+func TestAuthService_RefreshToken_LogoutMeanwhile_DoesNotReviveTheSession(t *testing.T) {
+	jwtProvider := security.NewJWTProvider(&config.JWTConfig{
+		Secret: "test-secret-key-for-testing-purposes-only", AccessTokenDuration: time.Minute, RefreshTokenDuration: time.Hour})
+	repo := &logoutDuringRefresh{MockRefreshTokenRepository: mocks.NewMockRefreshTokenRepository()}
+	auth := NewAuthService(mocks.NewMockUserRepository(), repo, jwtProvider,
+		security.NewAccessTokenVerifier(jwtProvider, repo), security.NewPasswordHasher())
+	session := registerForSession(t, auth)
+	claims, err := jwtProvider.ValidateAccessToken(session.AccessToken)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	repo.armed = true
+	if err := refreshError(t, auth, session.RefreshToken); !errors.Is(err, service.ErrInvalidToken) {
+		t.Errorf("RefreshToken() error = %v, want ErrInvalidToken", err)
+	}
+	active, err := repo.IsSessionActive(t.Context(), claims.SessionID)
+	if err != nil || active {
+		t.Errorf("session active = %v, %v; want ended", active, err)
 	}
 }
 

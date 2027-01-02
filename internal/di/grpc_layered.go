@@ -174,10 +174,10 @@ func registerRepositoryLayerGRPCServices(
 type ServiceLayerGRPCServices struct {
 	fx.In
 
-	AuthService service.AuthService
-	UserService service.UserService
-	JWTProvider *security.JWTProvider
-	Logger      *zap.Logger
+	AuthService   service.AuthService
+	UserService   service.UserService
+	TokenVerifier *security.AccessTokenVerifier
+	Logger        *zap.Logger
 }
 
 func registerServiceLayerGRPCServices(
@@ -192,7 +192,7 @@ func registerServiceLayerGRPCServices(
 	// Register AuthService for service layer
 	authService := grpcsvc.NewAuthServiceServer(
 		params.AuthService,
-		params.JWTProvider,
+		params.TokenVerifier,
 		params.Logger.Named("grpc-auth"),
 	)
 	pb.RegisterAuthServiceServer(server.GetServer(), authService)

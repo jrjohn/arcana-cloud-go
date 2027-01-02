@@ -48,8 +48,14 @@ type RefreshTokenRepository interface {
 	// GetByToken retrieves a refresh token by its value
 	GetByToken(ctx context.Context, token string) (*entity.RefreshToken, error)
 
-	// RevokeByToken revokes a specific refresh token
-	RevokeByToken(ctx context.Context, token string) error
+	// RevokeByToken revokes a specific refresh token and reports whether this call did it
+	RevokeByToken(ctx context.Context, token string) (bool, error)
+
+	// RevokeBySessionID revokes every refresh token of a session
+	RevokeBySessionID(ctx context.Context, sessionID string) error
+
+	// IsSessionActive reports whether the session has a token that is not revoked and not expired
+	IsSessionActive(ctx context.Context, sessionID string) (bool, error)
 
 	// RevokeAllByUserID revokes all refresh tokens for a user
 	RevokeAllByUserID(ctx context.Context, userID uint) error

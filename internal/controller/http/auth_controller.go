@@ -137,12 +137,19 @@ func (c *AuthController) RefreshToken(ctx *gin.Context) {
 // @Produce json
 // @Security BearerAuth
 // @Success 200 {object} response.ApiResponse[any]
+// @Failure 401 {object} response.ApiResponse[any]
 // @Router /api/v1/auth/logout [post]
 func (c *AuthController) Logout(ctx *gin.Context) {
-	bearerToken := ctx.GetHeader("Authorization")
-	if bearerToken != "" && strings.HasPrefix(bearerToken, "Bearer ") {
-		token := strings.TrimPrefix(bearerToken, "Bearer ")
-		_ = c.authService.Logout(ctx.Request.Context(), token)
+	scheme, token, _ := strings.Cut(ctx.GetHeader("Authorization"), " ")
+	if !strings.EqualFold(scheme, "bearer") || token == "" {
+		ctx.JSON(http.StatusUnauthorized, response.NewError[any]("bearer token required"))
+		return
+	}
+	// Not behind Authenticate: an expired access token can still end its session.
+	if err := c.authService.Logout(ctx.Request.Context(), token); err != nil {
+		respondError(ctx, err, "failed to log out",
+			errorReply{service.ErrInvalidToken, http.StatusUnauthorized, "invalid token"})
+		return
 	}
 
 	ctx.JSON(http.StatusOK, response.NewSuccess[any](nil, "Logged out successfully"))
